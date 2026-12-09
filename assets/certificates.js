@@ -174,8 +174,8 @@ ${used.items.map((x, i) => `<tr><td>${i + 1}</td><td style="text-align:center">$
     return shell('leave', { ...d, note }, body, '위와 같이 연차휴가를 사용하였음을 확인합니다.');
   }
 
-  // 2026년 최저임금(고용노동부 고시): 시간급 10,320원, 월 209시간 기준 2,156,880원
-  const MIN_WAGE = { 2026: 10320 };
+  // 최저임금(고용노동부 고시). 2026년 10,320원(월 2,156,880원), 2027년 10,700원(월 2,236,300원, 2026.8.5. 고시)
+  const MIN_WAGE = { 2026: 10320, 2027: 10700 };
   const contractKind = employmentType => ({ 계약직: 'fixed', 단시간근로자: 'part' }[employmentType] || 'regular');
 
   function contractWarnings(c) {
