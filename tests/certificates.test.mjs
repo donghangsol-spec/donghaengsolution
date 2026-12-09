@@ -81,7 +81,10 @@ assert.match(W({ kind: 'regular', start: '2026-09-02', payType: '월급제', wag
 assert.match(W({ kind: 'part', start: '2026-09-02', payType: '시간제', wage: 10000 })[0], /10,320/);
 assert.deepEqual(W({ kind: 'part', start: '2026-09-02', payType: '시간제', wage: 13000 }), []);
 assert.match(W({ kind: 'fixed', start: '2026-09-02' })[0], /종료일/);
-assert.deepEqual(W({ kind: 'regular', start: '2027-01-01', payType: '시간제', wage: 5000 }), [], '고시 전 연도는 비교하지 않음');
+assert.match(W({ kind: 'part', start: '2027-01-01', payType: '시간제', wage: 10500 })[0], /2027년 최저임금\(10,700원\)/);
+assert.match(W({ kind: 'regular', start: '2027-03-01', payType: '월급제', wage: 2200000, weeklyHours: 40 })[0], /2,236,300/);
+assert.deepEqual(W({ kind: 'regular', start: '2027-03-01', payType: '월급제', wage: 2236300, weeklyHours: 40 }), []);
+assert.deepEqual(W({ kind: 'regular', start: '2028-01-01', payType: '시간제', wage: 5000 }), [], '고시 전 연도는 비교하지 않음');
 const con = C.build('contract', { ...base, contract: { kind: 'fixed', start: '2026-09-02', end: '2027-09-01', place: '본사', duty: '회계', workStart: '09:00', workEnd: '18:00', breakStart: '12:00', breakEnd: '13:00', workDays: '5', weeklyHoliday: '일', payType: '월급제', wage: 2500000, payDay: '10', insurance: { employment: true, accident: true, pension: true, health: true }, signDate: '2026-09-02' } });
 assert.match(con, /표준근로계약서\(기간제\)/);
 assert.match(con, /2026년 9월 2일<\/b>부터 <b>2027년 9월 1일<\/b>까지/);
