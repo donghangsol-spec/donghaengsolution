@@ -71,4 +71,28 @@ const lv = C.build('leave', { ...base, leave: C.annualLeave('2026-09-02', '2026-
 assert.match(lv, /발생일수<\/th><td>3일/);
 assert.match(lv, /잔여일수<\/th><td colspan="3">2일/);
 
+// 근로계약서
+assert.equal(C.contractKind('계약직'), 'fixed');
+assert.equal(C.contractKind('단시간근로자'), 'part');
+assert.equal(C.contractKind('정규직'), 'regular');
+const W = c => plain(C.contractWarnings(c));
+assert.deepEqual(W({ kind: 'regular', start: '2026-09-02', payType: '월급제', wage: 2156880, weeklyHours: 40 }), []);
+assert.match(W({ kind: 'regular', start: '2026-09-02', payType: '월급제', wage: 2000000, weeklyHours: 40 })[0], /2,156,880/);
+assert.match(W({ kind: 'part', start: '2026-09-02', payType: '시간제', wage: 10000 })[0], /10,320/);
+assert.deepEqual(W({ kind: 'part', start: '2026-09-02', payType: '시간제', wage: 13000 }), []);
+assert.match(W({ kind: 'fixed', start: '2026-09-02' })[0], /종료일/);
+assert.deepEqual(W({ kind: 'regular', start: '2027-01-01', payType: '시간제', wage: 5000 }), [], '고시 전 연도는 비교하지 않음');
+const con = C.build('contract', { ...base, contract: { kind: 'fixed', start: '2026-09-02', end: '2027-09-01', place: '본사', duty: '회계', workStart: '09:00', workEnd: '18:00', breakStart: '12:00', breakEnd: '13:00', workDays: '5', weeklyHoliday: '일', payType: '월급제', wage: 2500000, payDay: '10', insurance: { employment: true, accident: true, pension: true, health: true }, signDate: '2026-09-02' } });
+assert.match(con, /표준근로계약서\(기간제\)/);
+assert.match(con, /2026년 9월 2일<\/b>부터 <b>2027년 9월 1일<\/b>까지/);
+assert.match(con, /2,500,000/);
+assert.match(con, /☑ 고용보험 ☑ 산재보험 ☑ 국민연금 ☑ 건강보험/);
+assert.ok(!/발급번호/.test(con));
+const blank = C.build('contract', { company: { name: '동행솔루션' }, employee: null, contract: { kind: 'regular', insurance: {} } });
+assert.match(blank, /표준근로계약서<\/h1>/);
+assert.match(blank, /class="blank"/);
+assert.match(blank, /☐ 고용보험/);
+assert.match(blank, /상여금: 있음 \(/);
+assert.match(con, /상여금: 없음/);
+
 console.log('certificates tests passed');

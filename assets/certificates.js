@@ -108,7 +108,8 @@
     employment: { title: '재 직 증 명 서', code: 'EMP' },
     career: { title: '경 력 증 명 서', code: 'CAR' },
     withholding: { title: '근로소득 원천징수부', code: 'WHT' },
-    leave: { title: '연 차 사 용 확 인 서', code: 'LEV' }
+    leave: { title: '연 차 사 용 확 인 서', code: 'LEV' },
+    contract: { title: '표준근로계약서', code: 'CON' }
   };
 
   const STYLE = `@page{size:A4;margin:18mm 16mm}*{box-sizing:border-box}body{margin:0;font-family:"Noto Sans KR","Malgun Gothic",system-ui,sans-serif;color:#111;font-size:13px;background:#fff}
@@ -173,17 +174,73 @@ ${used.items.map((x, i) => `<tr><td>${i + 1}</td><td style="text-align:center">$
     return shell('leave', { ...d, note }, body, '위와 같이 연차휴가를 사용하였음을 확인합니다.');
   }
 
+  // 2026년 최저임금(고용노동부 고시): 시간급 10,320원, 월 209시간 기준 2,156,880원
+  const MIN_WAGE = { 2026: 10320 };
+  const contractKind = employmentType => ({ 계약직: 'fixed', 단시간근로자: 'part' }[employmentType] || 'regular');
+
+  function contractWarnings(c) {
+    const out = [], year = parse(c.start)?.y, min = MIN_WAGE[year], wage = Number(c.wage || 0);
+    if (c.kind === 'fixed' && !c.end) out.push('기간제 계약은 계약 종료일을 적어야 합니다.');
+    if (c.end && c.start && c.end < c.start) out.push('계약 종료일이 시작일보다 앞섭니다.');
+    if (min && wage) {
+      if (c.payType === '시간제' && wage < min) out.push(`시급이 ${year}년 최저임금(${money(min)}원)보다 낮습니다.`);
+      const hours = Math.min(40, Number(c.weeklyHours || 40));
+      const monthMin = Math.round(min * (hours + (hours >= 15 ? hours / 5 : 0)) * 365 / 7 / 12 / 10) * 10;
+      if (c.payType !== '시간제' && wage < min * 209 && hours >= 40) out.push(`월급이 ${year}년 최저임금 월 환산액(${money(min * 209)}원, 209시간)보다 낮습니다.`);
+      else if (c.payType !== '시간제' && hours < 40 && wage < monthMin) out.push(`주 ${hours}시간 기준 최저임금 월 환산액(약 ${money(monthMin)}원)보다 낮습니다.`);
+    }
+    return out;
+  }
+
+  function contractDoc(d) {
+    const c = d.contract || {}, e = d.employee || {}, co = d.company || {};
+    const u = (v, w = 90) => v ? `<b>${esc(v)}</b>` : `<span class="blank" style="min-width:${w}px"></span>`;
+    const box = on => on ? '☑' : '☐', hand = !d.employee;
+    const opt = v => v ? `있음 (${esc(v)})` : hand ? '있음 (&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;), 없음 (&nbsp;&nbsp;&nbsp;)' : '없음';
+    const kindName = { regular: '', fixed: '(기간제)', part: '(단시간)' }[c.kind] || '';
+    const period = c.kind === 'regular'
+      ? `${u(c.start && korDate(c.start), 160)}부터 근로를 시작함 (기간의 정함이 없음)`
+      : `${u(c.start && korDate(c.start), 160)}부터 ${u(c.end && korDate(c.end), 160)}까지`;
+    const wageLine = c.payType === '시간제'
+      ? `시간급: ${u(c.wage && money(c.wage), 90)}원`
+      : `월(일, 시간)급: ${u(c.wage && money(c.wage), 110)}원${c.wageNote ? ` (${esc(c.wageNote)})` : ''}`;
+    const ins = c.insurance || {};
+    const body = `<p class="lead">${u(co.name, 140)}(이하 "사업주"라 함)과(와) ${u(e.name, 100)}(이하 "근로자"라 함)은 다음과 같이 근로계약을 체결한다.</p>
+<ol class="clauses">
+<li><b>근로계약기간</b>: ${period}${c.kind === 'fixed' ? '<br><small>※ 계약기간이 끝나면 근로관계는 종료되며, 갱신할 경우 새로 계약서를 작성한다.</small>' : ''}</li>
+<li><b>근 무 장 소</b>: ${u(c.place, 220)}</li>
+<li><b>업무의 내용</b>: ${u(c.duty, 220)}</li>
+<li><b>소정근로시간</b>: ${u(c.workStart, 50)}부터 ${u(c.workEnd, 50)}까지 (휴게시간: ${u(c.breakStart, 50)} ~ ${u(c.breakEnd, 50)})${c.weeklyHours ? ` · 주 ${esc(c.weeklyHours)}시간` : ''}${c.kind === 'part' && c.schedule ? `<br>요일별 근로시간: ${esc(c.schedule)}` : ''}</li>
+<li><b>근무일/휴일</b>: 매주 ${u(c.workDays, 30)}일(또는 매일단위) 근무, 주휴일 매주 ${u(c.weeklyHoliday, 40)}요일</li>
+<li><b>임 금</b><br>- ${wageLine}<br>- 상여금: ${opt(c.bonus)}<br>- 기타급여(제수당 등): ${opt(c.allowance)}${c.kind === 'part' ? '<br>- 초과근로에 대한 가산임금률: 100분의 50' : ''}<br>- 임금지급일: 매월 ${u(c.payDay, 30)}일 (휴일의 경우는 전일 지급)<br>- 지급방법: ${c.payMethod === '직접지급' ? '근로자에게 직접 지급' : '근로자 명의 예금통장에 입금'}</li>
+<li><b>연차유급휴가</b>: 연차유급휴가는 근로기준법에서 정하는 바에 따라 부여함${c.kind === 'part' ? ' (통상 근로자의 근로시간에 비례하여 부여)' : ''}</li>
+<li><b>사회보험 적용여부</b>: ${box(ins.employment)} 고용보험 ${box(ins.accident)} 산재보험 ${box(ins.pension)} 국민연금 ${box(ins.health)} 건강보험</li>
+<li><b>근로계약서 교부</b>: 사업주는 근로계약을 체결함과 동시에 본 계약서를 사본하여 근로자의 교부요구와 관계없이 근로자에게 교부함 (근로기준법 제17조 이행)</li>
+<li><b>근로계약, 취업규칙 등의 성실한 이행의무</b>: 사업주와 근로자는 각자가 근로계약, 취업규칙, 단체협약을 지키고 성실하게 이행하여야 함</li>
+<li><b>기 타</b>: ${c.etc ? esc(c.etc) : '이 계약에 정함이 없는 사항은 근로기준법령에 의함'}</li>
+</ol>
+<p class="date">${c.signDate ? korDate(c.signDate) : '&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;년&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;월&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;일'}</p>
+<table class="sign"><tr><th rowspan="3">(사업주)</th><td>사업체명: ${esc(co.name || '')}</td><td>전화: ${esc(co.phone || '')}</td></tr>
+<tr><td colspan="2">주 소: ${esc(co.address || '')}</td></tr><tr><td colspan="2">대 표 자: ${esc(co.representative || '')}<span class="sig">(서명)</span></td></tr>
+<tr><th rowspan="3">(근로자)</th><td colspan="2">주 소:</td></tr><tr><td colspan="2">연 락 처:</td></tr><tr><td colspan="2">성 명: ${esc(e.name || '')}<span class="sig">(서명)</span></td></tr></table>`;
+    const style = STYLE + `h1{font-size:23px;letter-spacing:1px;margin:6px 0 16px}.lead{line-height:1.8;margin:0 0 8px}.clauses{padding-left:20px;margin:0;line-height:1.85}.clauses li{margin-bottom:5px}.clauses small{color:#444}
+.blank{display:inline-block;border-bottom:1px solid #333;height:1.1em;vertical-align:baseline}.date{text-align:center;font-size:14px;margin:18px 0 14px}.sign th{width:13%;text-align:center}.sign td{padding:7px 9px}.sig{float:right;color:#666}`;
+    return `<!doctype html><html lang="ko"><head><meta charset="utf-8"><title>근로계약서 - ${esc(e.name || '빈 양식')}</title><style>${style}</style></head><body><div class="page">
+<h1>표준근로계약서${kindName}</h1>${body}</div></body></html>`;
+  }
+
   function issueNo(type, issueDate, employee) {
     return `${TYPES[type].code}-${String(issueDate).replace(/-/g, '')}-${employee.employee_no || String(employee.id || '').slice(0, 6).toUpperCase()}`;
   }
 
   function build(type, d) {
-    const data = { ...d, issueNo: issueNo(type, d.issueDate, d.employee) };
+    const data = type === 'contract' ? d : { ...d, issueNo: issueNo(type, d.issueDate, d.employee) };
     if (type === 'employment' || type === 'career') return employmentDoc(type, data);
     if (type === 'withholding') return withholdingDoc(data);
     if (type === 'leave') return leaveDoc(data);
+    if (type === 'contract') return contractDoc(d);
     throw new Error('unknown certificate type');
   }
 
-  root.DHCertificates = { TYPES, parse, addDays, addMonths, addYears, serviceLength, annualLeave, parseLeaveLines, withholdingLedger, issueNo, build };
+  root.DHCertificates = { TYPES, MIN_WAGE, contractKind, contractWarnings, parse, addDays, addMonths, addYears, serviceLength, annualLeave, parseLeaveLines, withholdingLedger, issueNo, build };
 })(typeof globalThis !== 'undefined' ? globalThis : this);
