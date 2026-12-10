@@ -68,3 +68,13 @@
 실제 고객정보는 Issue #2의 P0를 모두 완료한 뒤 별도 승인한다. 실제 기관 신고는 PR #4 보안 리뷰, trusted Windows worker, KMS/HSM, 승인 기관 채널, 샌드박스 접수번호·payload hash E2E, 실패 재처리와 비상 중지 검증을 모두 완료한 뒤 production feature flag를 별도 승인한다.
 
 GitHub Pages 자동배포는 중단하며 Vercel만 공식 배포 경로로 사용한다.
+
+## 수급자·종사자·일정관리 (2026-12-10)
+
+NEXT의 [수급자] [종사자] [일정관리] 메뉴는 아래 SQL을 적용해야 동작한다. 적용 전에는 화면에 "데이터베이스 준비가 필요합니다" 안내만 나온다.
+
+1. Supabase [SQL Editor] → New query → `supabase/migrations/20261210110000_care_recipients_schedules.sql` 전체 붙여넣고 Run (여러 번 실행해도 안전).
+2. 확인: `select count(*) from public.recipients;` 가 오류 없이 0을 돌려주면 된다.
+3. (선택) 스크래치 DB에서 `supabase/tests/care_schedules_smoke.sql` 로 권한 규칙을 점검할 수 있다.
+
+추가되는 것: `recipients`, `care_schedules` 표, `employees.job_type`·`employees.phone` 칸, 같은 사업장끼리만 연결되도록 하는 검사, 감사로그(이름·주소 등 값은 남기지 않음). 주민등록번호·진단명은 저장하지 않는다.
