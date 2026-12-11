@@ -78,3 +78,11 @@ NEXT의 [수급자] [종사자] [일정관리] 메뉴는 아래 SQL을 적용해
 3. (선택) 스크래치 DB에서 `supabase/tests/care_schedules_smoke.sql` 로 권한 규칙을 점검할 수 있다.
 
 추가되는 것: `recipients`, `care_schedules` 표, `employees.job_type`·`employees.phone` 칸, 같은 사업장끼리만 연결되도록 하는 검사, 감사로그(이름·주소 등 값은 남기지 않음). 주민등록번호·진단명은 저장하지 않는다.
+
+## 급여 공제 자동계산 (2026-12-11)
+
+급여대장의 [4대보험·소득세 자동계산]은 DB 적용 없이도 동작한다(모든 직원을 공제가족 본인 1명으로 계산).
+직원별 공제가족·자녀·징수비율·감면율을 쓰려면 `supabase/migrations/20261211150000_employee_withholding_settings.sql`을 SQL Editor에서 실행한다(재실행 안전).
+
+- 소득세: `assets/income-tax-table-2026.js` (국세청 근로소득 간이세액표 2026.3.1 시행 엑셀 변환). 표가 개정되면 새 엑셀로 다시 변환한다.
+- 4대보험 요율: `assets/withholding.js`의 `RATES`, `PENSION_LIMITS`. 2027년 고용보험 근로자 1.0% 인상안 확정 시 `RATES[2027].employment`를 0.010으로 바꾼다. 2027년 7월 국민연금 상·하한 고시 후 `PENSION_LIMITS`에 추가한다.
