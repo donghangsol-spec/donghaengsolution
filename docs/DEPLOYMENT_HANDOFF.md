@@ -86,3 +86,12 @@ NEXT의 [수급자] [종사자] [일정관리] 메뉴는 아래 SQL을 적용해
 
 - 소득세: `assets/income-tax-table-2026.js` (국세청 근로소득 간이세액표 2026.3.1 시행 엑셀 변환). 표가 개정되면 새 엑셀로 다시 변환한다.
 - 4대보험 요율: `assets/withholding.js`의 `RATES`, `PENSION_LIMITS`. 2027년 고용보험 근로자 1.0% 인상안 확정 시 `RATES[2027].employment`를 0.010으로 바꾼다. 2027년 7월 국민연금 상·하한 고시 후 `PENSION_LIMITS`에 추가한다.
+
+## 업무일지를 세무 사이트 안으로 이동 (2026-12-14)
+
+- 업무일지(복지사랑·요양사랑) 원본을 `worklog/`에 넣었다 (Netlify Drop 2026-10-19 업데이트본 기준). 주소: `https://donghangsolution.co.kr/worklog`
+- 두 앱 모두 Supabase `rcyqwyrzpqbqhyurwhpy`를 쓰므로, 같은 주소(origin)에 두면 로그인 정보를 그대로 함께 쓴다. 별도 SSO 토큰 전달은 하지 않는다.
+- 각 HTML에 `<base href="/worklog/">`를 넣어 `cleanUrls`/`trailingSlash:false`에서도 상대 경로가 맞게 한다.
+- 비밀번호 재설정 메일 주소: `/worklog/reset-password.html`. Supabase Auth → URL Configuration → Redirect URLs에 `https://donghangsolution.co.kr/worklog/reset-password*`가 허용되어 있어야 한다.
+- Edge Function `parse-care-plan-doc`가 Origin을 검사한다면 `https://donghangsolution.co.kr`을 허용 목록에 추가해야 한다.
+- 예전 Netlify 사이트는 당분간 그대로 두며, 사이트 안 링크는 모두 `/worklog`로 바꿨다. `assets/worklog-sso.js`는 남은 옛 링크를 `/worklog`로 돌리기만 한다(토큰 전달 없음).

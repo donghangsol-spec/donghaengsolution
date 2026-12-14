@@ -1,0 +1,85 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <base href="/worklog/">
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>모니터링 방문 기록 - 동행솔루션</title>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<style>
+  :root {
+    --bg: #F6F7F5;
+    --paper: #FFFFFF;
+    --ink: #1F2A24;
+    --ink-soft: #5B6660;
+    --accent: #2F6E5B;
+    --accent-soft: #E6EEEA;
+    --line: #DADFD9;
+    --warn: #9A6B14;
+    --warn-soft: #FBF1DD;
+  }
+
+  * { box-sizing: border-box; }
+  body {
+    margin: 0; padding: 20px 14px 60px;
+    background: var(--bg);
+    font-family: "Pretendard", "Apple SD Gothic Neo", "Malgun Gothic", sans-serif;
+    color: var(--ink);
+    line-height: 1.55;
+  }
+
+  .app { max-width: 680px; margin: 0 auto; }
+  .app__title { font-size: 18px; font-weight: 700; text-align: center; margin: 0 0 4px; }
+  .app__subtitle { text-align: center; font-size: 13px; color: var(--ink-soft); margin: 0 0 6px; }
+  .app__subtitle a { color: var(--accent); }
+
+  .notice {
+    font-size: 12px; color: var(--ink-soft); background: #F0F1EF;
+    border-left: 3px solid var(--ink-soft); padding: 8px 12px; margin-bottom: 16px;
+  }
+
+  .card { background: var(--paper); border: 1px solid var(--line); padding: 18px; margin-bottom: 12px; }
+  .card__title { font-size: 15px; font-weight: 700; margin: 0 0 10px; }
+
+  .field { margin-bottom: 14px; }
+  .field__label { display: block; font-size: 13px; font-weight: 600; color: var(--ink-soft); margin-bottom: 6px; }
+  input[type="text"], textarea, select {
+    width: 100%; border: 1px solid var(--line); padding: 10px 12px; font-size: 14px;
+    font-family: inherit; background: #FAFBF9; color: var(--ink);
+  }
+  textarea { min-height: 80px; resize: vertical; }
+
+  .btn { display: inline-block; border: none; padding: 12px 18px; font-size: 14px; font-weight: 700; cursor: pointer; background: var(--accent); color: #fff; }
+  .btn--ghost { background: transparent; color: var(--accent); border: 1px solid var(--accent); }
+  .btn--block { width: 100%; }
+  .btn-row { display: flex; gap: 8px; }
+
+  .list-card { cursor: pointer; }
+  .list-card__top { display: flex; justify-content: space-between; align-items: flex-start; margin-bottom: 6px; }
+  .list-card__title { font-size: 15px; font-weight: 700; }
+  .list-card__meta { font-size: 12px; color: var(--ink-soft); }
+
+  .badge { font-size: 12px; font-weight: 700; padding: 3px 10px; border-radius: 3px; white-space: nowrap; }
+  .badge--wait { background: var(--warn-soft); color: var(--warn); }
+  .badge--done { background: var(--accent-soft); color: var(--accent); }
+
+  .notes { font-size: 13px; white-space: pre-wrap; background: #FAFBF9; border: 1px solid var(--line); padding: 10px; margin-top: 4px; }
+  .kv { font-size: 13px; margin: 6px 0; }
+  .kv b { color: var(--ink-soft); font-weight: 600; }
+</style>
+</head>
+<body>
+<div class="app">
+  <p class="app__title">모니터링 방문 기록</p>
+  <p class="app__subtitle">동행솔루션 · 사회복지사 모니터링 방문 및 확인 · <a href="care-plan.html">계획서 목록으로</a> · <a href="#" onclick="signOut();return false;">로그아웃</a></p>
+  <div class="notice">
+    ⚠ 확인 대기 기록은 이제 다른 기기에서도 똑같이 보여요. 다만 자동으로 알림(푸시·문자)이
+    가지는 않으니, 확인자가 직접 이 화면을 열어 "확인 대기" 목록을 봐야 해요.
+  </div>
+  <div id="banners"></div>
+  <div id="root"></div>
+</div>
+<script src="supabase-client.js"></script>
+<script src="monitoring.js"></script>
+</body>
+</html>

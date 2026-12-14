@@ -1,0 +1,358 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <base href="/worklog/">
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>업무일지 상세 - 동행솔루션</title>
+<style>
+  :root {
+    --bg: #F6F7F5;
+    --paper: #FFFFFF;
+    --ink: #1F2A24;
+    --ink-soft: #5B6660;
+    --accent: #2F6E5B;
+    --accent-soft: #E6EEEA;
+    --line: #DADFD9;
+    --danger: #B3452F;
+  }
+
+  * { box-sizing: border-box; }
+
+  body {
+    margin: 0;
+    padding: 32px 16px 64px;
+    background: var(--bg);
+    font-family: "Pretendard", "Apple SD Gothic Neo", "Malgun Gothic", sans-serif;
+    color: var(--ink);
+    line-height: 1.55;
+  }
+
+  .sheet {
+    max-width: 720px;
+    margin: 0 auto;
+    background: var(--paper);
+    border: 1px solid var(--line);
+  }
+
+  .sheet__header {
+    padding: 28px 28px 20px;
+    border-bottom: 2px solid var(--accent);
+  }
+
+  .sheet__title {
+    margin: 0;
+    font-size: 21px;
+    font-weight: 700;
+    text-align: center;
+    letter-spacing: -0.01em;
+  }
+
+  .sheet__subtitle {
+    margin: 6px 0 0;
+    text-align: center;
+    font-size: 13px;
+    color: var(--ink-soft);
+  }
+
+  .section {
+    padding: 20px 28px;
+    border-bottom: 1px solid var(--line);
+  }
+
+  .section:last-child { border-bottom: none; }
+
+  .section__label {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    font-size: 14px;
+    font-weight: 700;
+    color: var(--accent);
+    margin: 0 0 14px;
+  }
+
+  .section__label::before {
+    content: "";
+    width: 4px;
+    height: 14px;
+    background: var(--accent);
+    display: inline-block;
+  }
+
+  .kv-grid {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 10px 24px;
+  }
+
+  .kv {
+    display: flex;
+    justify-content: space-between;
+    gap: 12px;
+    font-size: 14px;
+    padding-bottom: 6px;
+    border-bottom: 1px dashed var(--line);
+  }
+
+  .kv__label { color: var(--ink-soft); flex-shrink: 0; }
+  .kv__value { font-weight: 600; text-align: right; }
+
+  table.service-table {
+    width: 100%;
+    border-collapse: collapse;
+    font-size: 14px;
+  }
+
+  .service-table th,
+  .service-table td {
+    border: 1px solid var(--line);
+    padding: 10px 12px;
+    text-align: left;
+    vertical-align: top;
+  }
+
+  .service-table th {
+    background: var(--accent-soft);
+    font-weight: 700;
+    width: 130px;
+    color: var(--ink);
+  }
+
+  .service-table .minutes {
+    white-space: nowrap;
+    font-weight: 700;
+    color: var(--accent);
+    text-align: right;
+    width: 70px;
+  }
+
+  .change-row {
+    display: grid;
+    grid-template-columns: 90px 1fr;
+    gap: 10px;
+    align-items: center;
+    font-size: 14px;
+    padding: 6px 0;
+  }
+
+  .change-row + .change-row { border-top: 1px dashed var(--line); }
+
+  .badge {
+    display: inline-block;
+    padding: 3px 10px;
+    border-radius: 3px;
+    font-size: 13px;
+    font-weight: 700;
+  }
+
+  .badge--good { background: var(--accent-soft); color: var(--accent); }
+  .badge--flat { background: #EFF1EE; color: var(--ink-soft); }
+  .badge--bad  { background: #F7E9E5; color: var(--danger); }
+
+  .incontinence {
+    display: flex;
+    gap: 32px;
+    font-size: 14px;
+  }
+
+  .incontinence__count {
+    font-weight: 700;
+    color: var(--accent);
+    font-size: 16px;
+  }
+
+  .notes {
+    font-size: 14px;
+    white-space: pre-wrap;
+    background: #FAFBF9;
+    border: 1px solid var(--line);
+    padding: 14px;
+    min-height: 48px;
+  }
+
+  .signature {
+    display: flex;
+    justify-content: flex-end;
+    align-items: baseline;
+    gap: 8px;
+    font-size: 14px;
+    margin-top: 8px;
+  }
+
+  .signature__name {
+    font-weight: 700;
+    border-bottom: 1px solid var(--ink);
+    padding: 0 4px 2px;
+  }
+
+  @media (max-width: 480px) {
+    .kv-grid { grid-template-columns: 1fr; }
+    body { padding: 16px 8px 48px; }
+    .section { padding: 16px 18px; }
+  }
+</style>
+</head>
+<body>
+
+  <div class="sheet" id="sheet">
+    <!-- 자바스크립트가 아래 내용을 실제 데이터로 채웁니다 -->
+  </div>
+
+<script>
+  // -----------------------------------------------------------------
+  // 이 데이터 하나만 바꾸면 화면 전체가 그 내용으로 다시 그려집니다.
+  // 나중에는 이 부분을 서버(저장소)에서 실제 기록을 가져오는 코드로 바꾸면 됩니다.
+  // 지금은 국민건강보험공단 표준 서식(별지 제12호서식, 방문요양) 항목 그대로
+  // 예시 데이터를 채워서 화면이 어떻게 보이는지 확인하는 용도입니다.
+  // -----------------------------------------------------------------
+  const sampleRecord = {
+    institution: { name: "동행케어센터", code: "1234567890" },
+    recipient: {
+      name: "김OO",
+      birthDate: "1938-04-02",
+      grade: "3등급",
+      certNo: "1-1234567"
+    },
+    caregiver: { name: "박OO 요양보호사" },
+    visit: {
+      date: "2026-09-13",
+      startTime: "09:00",
+      endTime: "11:00"
+    },
+    services: {
+      physicalSupport: {
+        detail: "세면·구강관리, 머리감기, 목욕, 옷갈아입히기, 화장실이용하기, 식사, 이동도움, 체위변경 등",
+        minutes: 70
+      },
+      cognitiveSupport: {
+        detail: "인지자극활동, 일상생활 함께하기",
+        minutes: 20
+      },
+      emotionalSupport: {
+        detail: "말벗, 격려",
+        minutes: 15
+      },
+      houseworkSupport: {
+        detail: "식사준비, 청소, 세탁 등",
+        minutes: 15
+      }
+    },
+    changes: {
+      physical: "유지",   // 호전 | 유지 | 악화
+      meal: "호전",
+      cognitive: "유지"
+    },
+    incontinence: {
+      stoolCount: 0,
+      urineCount: 1
+    },
+    notes: "산책 후 기분 좋아하심. 오른쪽 무릎 통증 호소하여 통증 부위 확인 후 보호자에게 안내함.",
+    writer: {
+      name: "박OO",
+      signedAt: "2026-09-13 11:05"
+    }
+  };
+
+  // 변화상태 뱃지 색상을 결정하는 작은 도우미 함수
+  function changeBadge(value) {
+    const cls = value === "호전" ? "badge--good" : value === "악화" ? "badge--bad" : "badge--flat";
+    return `<span class="badge ${cls}">${value}</span>`;
+  }
+
+  function renderWorklog(record) {
+    const s = record.services;
+    const totalMinutes =
+      s.physicalSupport.minutes +
+      s.cognitiveSupport.minutes +
+      s.emotionalSupport.minutes +
+      s.houseworkSupport.minutes;
+
+    return `
+      <div class="sheet__header">
+        <p class="sheet__title">장기요양급여 제공기록지 (방문요양)</p>
+        <p class="sheet__subtitle">${record.institution.name} · 기관기호 ${record.institution.code}</p>
+      </div>
+
+      <div class="section">
+        <p class="section__label">수급자 정보</p>
+        <div class="kv-grid">
+          <div class="kv"><span class="kv__label">성명</span><span class="kv__value">${record.recipient.name}</span></div>
+          <div class="kv"><span class="kv__label">생년월일</span><span class="kv__value">${record.recipient.birthDate}</span></div>
+          <div class="kv"><span class="kv__label">장기요양등급</span><span class="kv__value">${record.recipient.grade}</span></div>
+          <div class="kv"><span class="kv__label">장기요양인정번호</span><span class="kv__value">${record.recipient.certNo}</span></div>
+        </div>
+      </div>
+
+      <div class="section">
+        <p class="section__label">방문 정보</p>
+        <div class="kv-grid">
+          <div class="kv"><span class="kv__label">담당 요양보호사</span><span class="kv__value">${record.caregiver.name}</span></div>
+          <div class="kv"><span class="kv__label">방문일자</span><span class="kv__value">${record.visit.date}</span></div>
+          <div class="kv"><span class="kv__label">시작 시간</span><span class="kv__value">${record.visit.startTime}</span></div>
+          <div class="kv"><span class="kv__label">종료 시간</span><span class="kv__value">${record.visit.endTime}</span></div>
+        </div>
+      </div>
+
+      <div class="section">
+        <p class="section__label">서비스 제공 내역 (총 ${totalMinutes}분)</p>
+        <table class="service-table">
+          <tbody>
+            <tr>
+              <th>신체활동지원</th>
+              <td>${s.physicalSupport.detail}</td>
+              <td class="minutes">${s.physicalSupport.minutes}분</td>
+            </tr>
+            <tr>
+              <th>인지활동지원</th>
+              <td>${s.cognitiveSupport.detail}</td>
+              <td class="minutes">${s.cognitiveSupport.minutes}분</td>
+            </tr>
+            <tr>
+              <th>정서지원</th>
+              <td>${s.emotionalSupport.detail}</td>
+              <td class="minutes">${s.emotionalSupport.minutes}분</td>
+            </tr>
+            <tr>
+              <th>가사 및 일상생활지원</th>
+              <td>${s.houseworkSupport.detail}</td>
+              <td class="minutes">${s.houseworkSupport.minutes}분</td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+
+      <div class="section">
+        <p class="section__label">변화 상태</p>
+        <div class="change-row"><span>신체기능</span>${changeBadge(record.changes.physical)}</div>
+        <div class="change-row"><span>식사기능</span>${changeBadge(record.changes.meal)}</div>
+        <div class="change-row"><span>인지기능</span>${changeBadge(record.changes.cognitive)}</div>
+      </div>
+
+      <div class="section">
+        <p class="section__label">배변 변화 (실수 횟수)</p>
+        <div class="incontinence">
+          <div>대변 <span class="incontinence__count">${record.incontinence.stoolCount}</span>회</div>
+          <div>소변 <span class="incontinence__count">${record.incontinence.urineCount}</span>회</div>
+        </div>
+      </div>
+
+      <div class="section">
+        <p class="section__label">특이사항</p>
+        <div class="notes">${record.notes || "특이사항 없음"}</div>
+      </div>
+
+      <div class="section">
+        <p class="section__label">작성자 확인</p>
+        <div class="signature">
+          작성자 <span class="signature__name">${record.writer.name}</span>
+          <span style="color: var(--ink-soft); font-size: 13px;">(${record.writer.signedAt} 작성)</span>
+        </div>
+      </div>
+    `;
+  }
+
+  document.getElementById("sheet").innerHTML = renderWorklog(sampleRecord);
+</script>
+</body>
+</html>
