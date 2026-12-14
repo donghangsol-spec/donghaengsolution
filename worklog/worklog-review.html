@@ -1,0 +1,91 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <base href="/worklog/">
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>업무수행일지 확인 - 동행솔루션</title>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
+<style>
+  :root {
+    --bg: #F6F7F5;
+    --paper: #FFFFFF;
+    --ink: #1F2A24;
+    --ink-soft: #5B6660;
+    --accent: #2F6E5B;
+    --accent-soft: #E6EEEA;
+    --line: #DADFD9;
+    --warn: #9A6B14;
+    --warn-soft: #FBF1DD;
+  }
+
+  * { box-sizing: border-box; }
+  body {
+    margin: 0; padding: 20px 14px 60px;
+    background: var(--bg);
+    font-family: "Pretendard", "Apple SD Gothic Neo", "Malgun Gothic", sans-serif;
+    color: var(--ink);
+    line-height: 1.55;
+  }
+
+  .app { max-width: 680px; margin: 0 auto; }
+  .app__title { font-size: 18px; font-weight: 700; text-align: center; margin: 0 0 4px; }
+  .app__subtitle { text-align: center; font-size: 13px; color: var(--ink-soft); margin: 0 0 6px; }
+  .app__subtitle a { color: var(--accent); }
+
+  .card {
+    background: var(--paper);
+    border: 1px solid var(--line);
+    padding: 18px;
+    margin-bottom: 12px;
+  }
+
+  .list-card { cursor: pointer; }
+  .list-card__top { display: flex; justify-content: space-between; align-items: flex-start; margin-bottom: 6px; }
+  .list-card__title { font-size: 15px; font-weight: 700; }
+  .list-card__meta { font-size: 12px; color: var(--ink-soft); }
+
+  .badge { font-size: 12px; font-weight: 700; padding: 3px 10px; border-radius: 3px; white-space: nowrap; }
+  .badge--wait { background: var(--warn-soft); color: var(--warn); }
+  .badge--done { background: var(--accent-soft); color: var(--accent); }
+
+  .kv { font-size: 13px; margin: 4px 0; }
+  .kv b { color: var(--ink-soft); font-weight: 600; }
+
+  .field { margin-bottom: 14px; }
+  .field__label { display: block; font-size: 13px; font-weight: 600; color: var(--ink-soft); margin-bottom: 6px; }
+  input[type="text"] {
+    width: 100%; border: 1px solid var(--line); padding: 10px 12px; font-size: 14px;
+    font-family: inherit; background: #FAFBF9; color: var(--ink);
+  }
+
+  .btn { display: inline-block; border: none; padding: 12px 18px; font-size: 14px; font-weight: 700; cursor: pointer; background: var(--accent); color: #fff; }
+  .btn--ghost { background: transparent; color: var(--accent); border: 1px solid var(--accent); }
+  .btn--block { width: 100%; }
+  .btn-row { display: flex; gap: 8px; }
+
+  @media (max-width: 380px) {
+    .btn-row { flex-direction: column; }
+    body { padding: 16px 10px 60px; }
+  }
+
+  .sig-box { border: 1px dashed var(--line); background: #FAFBF9; margin-bottom: 8px; }
+  .sig-box canvas { width: 100%; height: 110px; touch-action: none; display: block; }
+  .sig-status { font-size: 13px; color: var(--ink-soft); margin-bottom: 4px; }
+  .sig-status.done { color: var(--accent); font-weight: 700; }
+
+  .notes { font-size: 13px; white-space: pre-wrap; background: #FAFBF9; border: 1px solid var(--line); padding: 10px; margin-top: 4px; }
+</style>
+</head>
+<body>
+<div class="app">
+  <p class="app__title">업무수행일지 확인</p>
+  <p class="app__subtitle">동행솔루션 · 요양보호사 방문 기록을 6칸 업무기록지로 요약 · <a href="care-plan.html">계획서 목록으로</a> · <a href="#" onclick="signOut();return false;">로그아웃</a></p>
+  <div id="banners"></div>
+  <div id="root"></div>
+</div>
+<script src="supabase-client.js"></script>
+<script src="worklog-review.js"></script>
+</body>
+</html>

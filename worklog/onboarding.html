@@ -1,0 +1,123 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <base href="/worklog/">
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>요양기관 설정 - 동행솔루션</title>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<style>
+  :root {
+    --bg: #F6F7F5; --paper: #FFFFFF; --ink: #1F2A24; --ink-soft: #5B6660;
+    --accent: #2F6E5B; --accent-soft: #E6EEEA; --line: #DADFD9;
+    --danger: #B3452F; --danger-soft: #F7E9E5;
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0; padding: 40px 16px;
+    background: var(--bg); font-family: "Pretendard", "Apple SD Gothic Neo", "Malgun Gothic", sans-serif;
+    color: var(--ink);
+  }
+  .app { max-width: 420px; margin: 0 auto; }
+  .title { font-size: 19px; font-weight: 800; text-align: center; margin: 0 0 6px; }
+  .subtitle { font-size: 13px; color: var(--ink-soft); text-align: center; margin: 0 0 20px; }
+  .card { background: var(--paper); border: 1px solid var(--line); padding: 22px; margin-bottom: 14px; }
+  .card__title { font-size: 15px; font-weight: 700; margin: 0 0 10px; }
+  .card__hint { font-size: 13px; color: var(--ink-soft); margin: 0 0 14px; }
+  .field { margin-bottom: 14px; }
+  .field__label { display: block; font-size: 13px; font-weight: 600; color: var(--ink-soft); margin-bottom: 6px; }
+  input[type="text"] { width: 100%; border: 1px solid var(--line); padding: 11px 12px; font-size: 14px; font-family: inherit; background: #FAFBF9; color: var(--ink); }
+  .btn { display: block; width: 100%; border: none; padding: 12px 18px; font-size: 14px; font-weight: 700; cursor: pointer; background: var(--accent); color: #fff; }
+  .banner { padding: 10px 12px; font-size: 13px; margin-bottom: 14px; border-left: 3px solid var(--danger); background: var(--danger-soft); color: var(--danger); }
+  .org-item { display: flex; justify-content: space-between; align-items: center; border: 1px solid var(--line); padding: 12px 14px; margin-bottom: 8px; cursor: pointer; }
+  .org-item:hover { border-color: var(--accent); }
+</style>
+</head>
+<body>
+<div class="app">
+  <p class="title">요양기관 설정</p>
+  <p class="subtitle">동행솔루션 · 로그인 계정을 어느 요양기관에 연결할지 정합니다</p>
+  <div id="banner"></div>
+  <div id="root"></div>
+</div>
+
+<script src="supabase-client.js"></script>
+<script>
+  function setBanner(type, msg) {
+    document.getElementById("banner").innerHTML = msg ? `<div class="banner">${msg}</div>` : "";
+  }
+
+  async function init() {
+    const session = await requireLogin();
+    if (!session) return;
+
+    const orgs = await fetchMyOrgs();
+    const root = document.getElementById("root");
+
+    if (orgs.length > 1) {
+      // 여러 기관에 소속된 경우 — 선택 화면
+      root.innerHTML = `
+        <div class="card">
+          <p class="card__title">소속된 요양기관이 여러 곳이에요. 하나를 선택해주세요.</p>
+          ${orgs.map(o => `
+            <div class="org-item" onclick="chooseOrg('${o.orgId}')">
+              <span>${o.orgName}</span>
+              <span style="color:var(--ink-soft);font-size:12px;">${roleLabel(o.role)}</span>
+            </div>
+          `).join("")}
+        </div>
+      `;
+      return;
+    }
+
+    // 소속이 없는 경우 — 새로 만들기
+    root.innerHTML = `
+      <div class="card">
+        <p class="card__title">새 요양기관 등록</p>
+        <p class="card__hint">아직 소속된 요양기관이 없습니다. 센터를 새로 등록하면 자동으로 "센터장" 권한으로 등록됩니다. 다른 직원은 등록 후 "직원 초대" 기능으로 추가할 수 있어요.</p>
+        <div class="field">
+          <label class="field__label">요양기관 이름</label>
+          <input type="text" id="orgName" placeholder="예: 동행케어센터" />
+        </div>
+        <div class="field">
+          <label class="field__label">본인 이름 (계획서·기록지에 표시됨)</label>
+          <input type="text" id="myName" placeholder="예: 김센터장" />
+        </div>
+        <button class="btn" onclick="createOrg()">등록하고 시작하기</button>
+      </div>
+      <p style="font-size:12px;color:var(--ink-soft);text-align:center;">
+        이미 만들어진 기관의 직원이신가요? 그 기관의 센터장에게 초대를 요청해주세요.
+      </p>
+    `;
+  }
+
+  function roleLabel(role) {
+    return { social_worker: "사회복지사", caregiver: "요양보호사", center_director: "센터장" }[role] || role;
+  }
+
+  function chooseOrg(orgId) {
+    setSelectedOrgId(orgId);
+    window.location.href = "index.html";
+  }
+
+  async function createOrg() {
+    const name = document.getElementById("orgName").value.trim();
+    const myName = document.getElementById("myName").value.trim();
+    if (!name) { setBanner("danger", "요양기관 이름을 입력해주세요."); return; }
+    if (!myName) { setBanner("danger", "본인 이름을 입력해주세요."); return; }
+
+    const { data, error } = await supabase.rpc("create_care_organization", {
+      p_name: name,
+      p_display_name: myName
+    });
+
+    if (error) { setBanner("danger", "등록 실패: " + error.message); return; }
+
+    setSelectedOrgId(data.id);
+    window.location.href = "index.html";
+  }
+
+  init();
+</script>
+</body>
+</html>

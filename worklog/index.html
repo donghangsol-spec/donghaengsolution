@@ -1,0 +1,154 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <base href="/worklog/">
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>동행솔루션</title>
+<style>
+  :root {
+    --accent: #2F6E5B;
+    --accent-dark: #244F41;
+    --paper: #F6F7F5;
+    --ink: #1F2A24;
+    --ink-soft: #5B6660;
+    --line: #DADFD9;
+  }
+
+  * { box-sizing: border-box; }
+  html, body {
+    margin: 0; padding: 0; height: 100%; overflow: hidden;
+    font-family: "Pretendard", "Apple SD Gothic Neo", "Malgun Gothic", sans-serif;
+  }
+
+  .split {
+    display: flex;
+    width: 100vw;
+    height: 100vh;
+  }
+
+  .panel {
+    flex: 1 1 50%;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 10px;
+    cursor: pointer;
+    transition: flex-grow 0.5s ease, opacity 0.45s ease;
+    padding: 24px;
+    text-align: center;
+    user-select: none;
+  }
+
+  .panel--fade { opacity: 0; }
+
+  .panel--sw {
+    background: var(--accent);
+    color: #FFFFFF;
+  }
+  .panel--sw:active { background: var(--accent-dark); }
+
+  .panel--cg {
+    background: var(--paper);
+    color: var(--ink);
+    border-left: 1px solid var(--line);
+  }
+
+  .panel__name {
+    font-size: 30px;
+    font-weight: 800;
+    letter-spacing: -0.01em;
+  }
+
+  .panel__desc {
+    font-size: 14px;
+    opacity: 0.85;
+  }
+
+  .panel--sw .panel__desc { color: #E6EEEA; }
+  .panel--cg .panel__desc { color: var(--ink-soft); }
+
+  .panel__badge {
+    font-size: 12px;
+    font-weight: 700;
+    padding: 4px 12px;
+    border: 1px solid currentColor;
+    border-radius: 999px;
+    opacity: 0.9;
+  }
+
+  .brand {
+    position: fixed;
+    top: 20px; left: 0; right: 0;
+    text-align: center;
+    font-size: 13px;
+    font-weight: 700;
+    color: var(--ink-soft);
+    letter-spacing: 0.04em;
+    pointer-events: none;
+    z-index: 2;
+  }
+
+  /* 화면이 좁으면(휴대폰 세로) 위아래로 5:5 분할 */
+  @media (max-width: 600px) {
+    .split { flex-direction: column; }
+    .panel--cg { border-left: none; border-top: 1px solid var(--line); }
+  }
+</style>
+</head>
+<body>
+  <div class="brand">동행솔루션</div>
+  <div id="orgBar" style="position:fixed;top:44px;left:0;right:0;text-align:center;font-size:12px;color:var(--ink-soft);z-index:2;"></div>
+  <div class="split" id="split">
+    <div class="panel panel--sw" id="panelSW" onclick="choose('sw')">
+      <span class="panel__badge">사회복지사</span>
+      <div class="panel__name">복지사랑</div>
+      <div class="panel__desc">개인별 장기요양이용계획서 관리</div>
+    </div>
+    <div class="panel panel--cg" id="panelCG" onclick="choose('cg')">
+      <span class="panel__badge">요양보호사</span>
+      <div class="panel__name">요양사랑</div>
+      <div class="panel__desc">방문 업무 처리 (기록·서명·전송)</div>
+    </div>
+  </div>
+
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<script src="supabase-client.js"></script>
+<script>
+  // 같은 폴더에 있어야 하는 파일들. 폴더 밖으로 따로 옮기면 이동이 안 됩니다.
+  const TARGETS = {
+    sw: "care-plan.html",
+    cg: "worklog-flow.html"
+  };
+
+  function choose(role) {
+    const chosen = document.getElementById(role === "sw" ? "panelSW" : "panelCG");
+    const other = document.getElementById(role === "sw" ? "panelCG" : "panelSW");
+
+    // 고른 쪽은 화면 전체로 커지고, 반대쪽은 사라지도록 애니메이션.
+    chosen.style.flexGrow = "100";
+    other.style.flexGrow = "0";
+    other.classList.add("panel--fade");
+
+    setTimeout(() => {
+      window.location.href = TARGETS[role];
+    }, 480);
+  }
+
+  (async () => {
+    try {
+      const ctx = await requireOrgContext();  // 로그인/소속 확인 — 필요하면 자동으로 다른 화면으로 이동
+      if (!ctx) return;
+      document.getElementById("orgBar").innerHTML =
+        `${ctx.org.orgName} · ${ctx.org.displayName || ""} · <a href="#" onclick="signOut();return false;" style="color:var(--ink-soft);">로그아웃</a>`;
+    } catch (err) {
+      // 확인 과정에서 뭔가 실패하면(예: 라이브러리 로딩 오류), 안전하게 로그인 화면으로 보낸다.
+      // — 확인이 안 됐는데 화면을 그냥 보여주는 것보다, 막고 다시 확인시키는 쪽이 안전하다.
+      console.error("인증 확인 실패:", err);
+      window.location.href = "login.html";
+    }
+  })();
+</script>
+</body>
+</html>

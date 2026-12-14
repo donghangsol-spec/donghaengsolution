@@ -1,0 +1,123 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <base href="/worklog/">
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>확인할 일 · 어르신별 현황 - 동행솔루션</title>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<style>
+  :root {
+    --bg: #F6F7F5;
+    --paper: #FFFFFF;
+    --ink: #1F2A24;
+    --ink-soft: #5B6660;
+    --accent: #2F6E5B;
+    --accent-soft: #E6EEEA;
+    --line: #DADFD9;
+    --danger: #B3452F;
+    --danger-soft: #F7E9E5;
+    --warn: #9A6B14;
+    --warn-soft: #FBF1DD;
+  }
+
+  * { box-sizing: border-box; }
+  body {
+    margin: 0; padding: 24px 14px 80px;
+    background: var(--bg);
+    font-family: "Pretendard", "Apple SD Gothic Neo", "Malgun Gothic", sans-serif;
+    color: var(--ink); line-height: 1.55;
+  }
+  .app { max-width: 720px; margin: 0 auto; }
+  .app__title { font-size: 18px; font-weight: 700; text-align: center; margin: 0 0 4px; }
+  .app__subtitle { text-align: center; font-size: 13px; color: var(--ink-soft); margin: 0 0 18px; }
+  .app__subtitle a { color: var(--accent); }
+
+  .tabs { display: flex; border: 1px solid var(--accent); margin-bottom: 14px; }
+  .tab { flex: 1; padding: 11px 8px; font-size: 14px; font-weight: 700; text-align: center; cursor: pointer;
+         background: var(--paper); color: var(--accent); border: none; font-family: inherit; }
+  .tab.on { background: var(--accent); color: #fff; }
+
+  .card { background: var(--paper); border: 1px solid var(--line); padding: 18px; margin-bottom: 12px; }
+  .card__title { font-size: 15px; font-weight: 700; margin: 0 0 4px; display: flex; align-items: center; gap: 8px; }
+  .card__hint { font-size: 12px; color: var(--ink-soft); margin: 0 0 10px; }
+
+  .summary { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin-bottom: 14px; }
+  .sum { background: var(--paper); border: 1px solid var(--line); padding: 12px 8px; text-align: center; }
+  .sum__num { font-size: 24px; font-weight: 800; line-height: 1.2; }
+  .sum__label { font-size: 12px; color: var(--ink-soft); }
+  .sum--danger .sum__num { color: var(--danger); }
+  .sum--warn .sum__num { color: var(--warn); }
+  .sum--ok .sum__num { color: var(--accent); }
+
+  .alert { border-left: 4px solid var(--line); }
+  .alert--danger { border-left-color: var(--danger); }
+  .alert--warn { border-left-color: var(--warn); }
+  .alert--info { border-left-color: var(--accent); }
+
+  .count { font-size: 12px; font-weight: 700; padding: 2px 9px; border-radius: 999px; }
+  .count--danger { background: var(--danger-soft); color: var(--danger); }
+  .count--warn { background: var(--warn-soft); color: var(--warn); }
+  .count--info { background: var(--accent-soft); color: var(--accent); }
+
+  .row { display: flex; justify-content: space-between; align-items: center; gap: 10px;
+         padding: 8px 0; border-bottom: 1px dashed var(--line); font-size: 14px; }
+  .row:last-child { border-bottom: none; }
+  .row__meta { font-size: 12px; color: var(--ink-soft); }
+  .more { font-size: 12px; color: var(--ink-soft); padding-top: 6px; }
+
+  .btn { display: inline-block; border: none; padding: 10px 16px; font-size: 13px; font-weight: 700;
+         cursor: pointer; background: var(--accent); color: #fff; font-family: inherit; }
+  .btn--ghost { background: transparent; color: var(--accent); border: 1px solid var(--accent); }
+  .btn--sm { padding: 5px 10px; font-size: 12px; white-space: nowrap; }
+  .btn--block { width: 100%; }
+
+  .all-clear { text-align: center; padding: 26px 16px; color: var(--accent); font-weight: 700; }
+
+  .client-card { cursor: pointer; }
+  .client-card:hover { border-color: var(--accent); }
+  .client-card__top { display: flex; justify-content: space-between; align-items: flex-start; gap: 10px; }
+  .client-card__name { font-size: 16px; font-weight: 700; }
+  .client-card__meta { font-size: 12px; color: var(--ink-soft); }
+  .flags { display: flex; gap: 4px; flex-wrap: wrap; justify-content: flex-end; }
+  .flag { font-size: 11px; font-weight: 700; padding: 2px 7px; border-radius: 3px; white-space: nowrap; }
+  .flag--danger { background: var(--danger-soft); color: var(--danger); }
+  .flag--warn { background: var(--warn-soft); color: var(--warn); }
+  .flag--ok { background: var(--accent-soft); color: var(--accent); }
+
+  .bar { height: 8px; background: #EFF1EE; margin: 10px 0 4px; display: flex; overflow: hidden; }
+  .bar__done { background: var(--accent); }
+  .bar__missed { background: var(--danger); }
+  .bar-legend { font-size: 12px; color: var(--ink-soft); }
+
+  .kv-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 8px 14px; font-size: 13px; }
+  .kv-grid b { display: block; font-size: 12px; color: var(--ink-soft); font-weight: 600; }
+
+  .search { width: 100%; border: 1px solid var(--line); padding: 10px 12px; font-size: 14px;
+            font-family: inherit; background: var(--paper); margin-bottom: 12px; }
+
+  .loading { text-align: center; color: var(--ink-soft); padding: 40px 0; font-size: 14px; }
+
+  @media (max-width: 480px) {
+    .kv-grid { grid-template-columns: 1fr; }
+    .sum__num { font-size: 20px; }
+  }
+</style>
+</head>
+<body>
+<div class="app">
+  <p class="app__title">확인할 일 · 어르신별 현황</p>
+  <p class="app__subtitle"><span id="orgBar"></span> · <a href="care-plan.html">계획서 목록으로</a></p>
+
+  <div class="tabs">
+    <button class="tab on" id="tabAlerts" onclick="switchTab('alerts')">확인할 일</button>
+    <button class="tab" id="tabClients" onclick="switchTab('clients')">어르신별 현황</button>
+  </div>
+
+  <div id="root"><p class="loading">불러오는 중…</p></div>
+</div>
+
+<script src="supabase-client.js"></script>
+<script src="dashboard.js"></script>
+</body>
+</html>

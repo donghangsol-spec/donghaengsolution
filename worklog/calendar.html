@@ -1,0 +1,120 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <base href="/worklog/">
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>완료 현황 달력 - 동행솔루션</title>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
+<style>
+  :root {
+    --bg: #F6F7F5;
+    --paper: #FFFFFF;
+    --ink: #1F2A24;
+    --ink-soft: #5B6660;
+    --accent: #2F6E5B;
+    --accent-soft: #E6EEEA;
+    --line: #DADFD9;
+    --danger: #B3452F;
+    --danger-soft: #F7E9E5;
+  }
+
+  * { box-sizing: border-box; }
+  body {
+    margin: 0; padding: 20px 12px 60px;
+    background: var(--bg);
+    font-family: "Pretendard", "Apple SD Gothic Neo", "Malgun Gothic", sans-serif;
+    color: var(--ink);
+  }
+
+  .app { max-width: 720px; margin: 0 auto; }
+
+  .app__header { display: flex; align-items: center; justify-content: space-between; margin-bottom: 4px; }
+  .app__title { font-size: 18px; font-weight: 700; margin: 0; }
+  .nav-btn { background: none; border: 1px solid var(--line); font-size: 16px; padding: 6px 14px; cursor: pointer; }
+
+  .app__subtitle { text-align: center; font-size: 13px; color: var(--ink-soft); margin: 0 0 16px; }
+
+  .legend { display: flex; gap: 14px; justify-content: center; font-size: 12px; color: var(--ink-soft); margin-bottom: 14px; flex-wrap: wrap; }
+  .legend span { display: inline-flex; align-items: center; gap: 4px; }
+  .dot { width: 9px; height: 9px; border-radius: 50%; display: inline-block; }
+  .dot--done { background: var(--accent); }
+  .dot--pending { background: var(--ink-soft); opacity: 0.5; }
+  .dot--missed { background: var(--danger); }
+
+  .grid {
+    display: grid;
+    grid-template-columns: repeat(7, 1fr);
+    gap: 4px;
+    margin-bottom: 20px;
+  }
+
+  .grid__dow {
+    text-align: center;
+    font-size: 12px;
+    font-weight: 700;
+    color: var(--ink-soft);
+    padding-bottom: 4px;
+  }
+
+  .day-cell {
+    background: var(--paper);
+    border: 1px solid var(--line);
+    min-height: 74px;
+    padding: 4px 4px 6px;
+    font-size: 11px;
+    cursor: pointer;
+  }
+  .day-cell.empty { background: transparent; border: none; cursor: default; }
+  .day-cell.today { border: 2px solid var(--accent); }
+
+  .day-cell__num { font-size: 12px; font-weight: 700; margin-bottom: 3px; }
+
+  .day-cell__client {
+    display: flex; align-items: center; gap: 3px;
+    padding: 1px 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+  }
+
+  .detail-panel {
+    background: var(--paper);
+    border: 1px solid var(--line);
+    padding: 16px;
+  }
+  .detail-panel__title { font-size: 15px; font-weight: 700; margin: 0 0 10px; }
+  .detail-row {
+    display: flex; justify-content: space-between; align-items: center;
+    padding: 8px 0; border-bottom: 1px dashed var(--line); font-size: 14px;
+  }
+  .status-badge { font-size: 12px; font-weight: 700; padding: 3px 10px; border-radius: 3px; }
+  .status-badge--done { background: var(--accent-soft); color: var(--accent); }
+  .status-badge--pending { background: #EFF1EE; color: var(--ink-soft); }
+  .status-badge--missed { background: var(--danger-soft); color: var(--danger); }
+
+  @media (max-width: 480px) {
+    .day-cell { min-height: 58px; font-size: 10px; }
+  }
+</style>
+</head>
+<body>
+<div class="app">
+  <div class="app__header">
+    <button class="nav-btn" onclick="changeMonth(-1)">‹</button>
+    <p class="app__title" id="monthTitle"></p>
+    <button class="nav-btn" onclick="changeMonth(1)">›</button>
+  </div>
+  <p class="app__subtitle">동행솔루션 · 계획서 방문 일정 대비 완료 현황 · <a href="care-plan.html" style="color:var(--accent);">계획서 목록으로</a> · <a href="#" onclick="signOut();return false;" style="color:var(--accent);">로그아웃</a></p>
+  <div class="legend">
+    <span><i class="dot dot--done"></i>완료</span>
+    <span><i class="dot dot--pending"></i>예정(대기)</span>
+    <span><i class="dot dot--missed"></i>미완료(지남)</span>
+  </div>
+  <div class="grid" id="grid"></div>
+  <button class="nav-btn" style="width:100%;margin-bottom:14px;" onclick="exportMonthToExcel()">이번 달 현황 엑셀로 내보내기</button>
+  <div class="detail-panel" id="detail"></div>
+</div>
+
+<script src="supabase-client.js"></script>
+<script src="calendar.js"></script>
+</body>
+</html>

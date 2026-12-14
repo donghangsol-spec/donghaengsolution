@@ -1,0 +1,107 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <base href="/worklog/">
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>로그인 - 동행솔루션</title>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<style>
+  :root {
+    --bg: #F6F7F5; --paper: #FFFFFF; --ink: #1F2A24; --ink-soft: #5B6660;
+    --accent: #2F6E5B; --accent-soft: #E6EEEA; --line: #DADFD9;
+    --danger: #B3452F; --danger-soft: #F7E9E5;
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0; padding: 40px 16px; min-height: 100vh;
+    background: var(--bg); display: flex; align-items: center; justify-content: center;
+    font-family: "Pretendard", "Apple SD Gothic Neo", "Malgun Gothic", sans-serif;
+    color: var(--ink);
+  }
+  .box { width: 100%; max-width: 380px; background: var(--paper); border: 1px solid var(--line); padding: 28px; }
+  .title { font-size: 19px; font-weight: 800; text-align: center; margin: 0 0 6px; }
+  .subtitle { font-size: 13px; color: var(--ink-soft); text-align: center; margin: 0 0 24px; }
+  .field { margin-bottom: 14px; }
+  .field__label { display: block; font-size: 13px; font-weight: 600; color: var(--ink-soft); margin-bottom: 6px; }
+  input[type="email"], input[type="password"] {
+    width: 100%; border: 1px solid var(--line); padding: 11px 12px; font-size: 14px;
+    font-family: inherit; background: #FAFBF9; color: var(--ink);
+  }
+  .btn { display: block; width: 100%; border: none; padding: 12px 18px; font-size: 14px; font-weight: 700; cursor: pointer; background: var(--accent); color: #fff; margin-top: 6px; }
+  .btn--ghost { background: transparent; color: var(--accent); border: 1px solid var(--accent); margin-top: 8px; }
+  .banner { padding: 10px 12px; font-size: 13px; margin-bottom: 14px; border-left: 3px solid var(--danger); background: var(--danger-soft); color: var(--danger); }
+  .banner--hint { border-color: var(--accent); background: var(--accent-soft); color: var(--accent); }
+</style>
+</head>
+<body>
+  <div class="box">
+    <p class="title">동행솔루션</p>
+    <p class="subtitle" style="margin-bottom:6px;color:var(--accent);font-weight:700;">공단 서식 몰라도, 입력만 하면 업무일지가 완성됩니다</p>
+    <p class="subtitle">세무 시스템과 같은 계정으로 로그인합니다</p>
+    <div id="banner"></div>
+    <div class="field">
+      <label class="field__label">이메일</label>
+      <input type="email" id="email" autocomplete="username" />
+    </div>
+    <div class="field">
+      <label class="field__label">비밀번호</label>
+      <input type="password" id="password" autocomplete="current-password" />
+    </div>
+    <button class="btn" onclick="login()">로그인</button>
+    <button class="btn btn--ghost" onclick="signup()">처음이신가요? 계정 만들기</button>
+    <p style="text-align:center;margin-top:10px;">
+      <a href="#" onclick="forgotPassword();return false;" style="font-size:12px;color:var(--ink-soft);">비밀번호를 잊으셨나요?</a>
+    </p>
+  </div>
+
+<script src="supabase-client.js"></script>
+<script>
+  function setBanner(type, msg) {
+    document.getElementById("banner").innerHTML = msg
+      ? `<div class="banner ${type === "hint" ? "banner--hint" : ""}">${msg}</div>` : "";
+  }
+
+  async function login() {
+    const email = document.getElementById("email").value.trim();
+    const password = document.getElementById("password").value;
+    if (!email || !password) { setBanner("danger", "이메일과 비밀번호를 입력해주세요."); return; }
+
+    const { error } = await supabase.auth.signInWithPassword({ email, password });
+    if (error) { setBanner("danger", "로그인 실패: " + error.message); return; }
+
+    window.location.href = "index.html";
+  }
+
+  async function signup() {
+    const email = document.getElementById("email").value.trim();
+    const password = document.getElementById("password").value;
+    if (!email || !password) { setBanner("danger", "이메일과 비밀번호를 입력해주세요."); return; }
+    if (password.length < 6) { setBanner("danger", "비밀번호는 6자 이상이어야 합니다."); return; }
+
+    const { error } = await supabase.auth.signUp({ email, password });
+    if (error) { setBanner("danger", "계정 생성 실패: " + error.message); return; }
+
+    setBanner("hint", "계정이 생성되었습니다. 이메일 인증이 필요할 수 있어요 — 확인 후 로그인해주세요. (이미 있는 이메일이면 메일이 안 올 수 있어요 — 그럴 땐 그냥 로그인하시거나 '비밀번호를 잊으셨나요?'를 이용해주세요.)");
+  }
+
+  async function forgotPassword() {
+    const email = document.getElementById("email").value.trim();
+    if (!email) { setBanner("danger", "비밀번호를 재설정할 이메일을 먼저 입력해주세요."); return; }
+
+    const { error } = await supabase.auth.resetPasswordForEmail(email, {
+      redirectTo: window.location.origin + "/worklog/reset-password.html"
+    });
+    if (error) { setBanner("danger", "재설정 메일 발송 실패: " + error.message); return; }
+
+    setBanner("hint", `${email}로 비밀번호 재설정 메일을 보냈습니다. 메일함(스팸함도 확인)을 확인해주세요.`);
+  }
+
+  // 이미 로그인되어 있으면 바로 넘어간다.
+  (async () => {
+    const { data: { session } } = await supabase.auth.getSession();
+    if (session) window.location.href = "index.html";
+  })();
+</script>
+</body>
+</html>

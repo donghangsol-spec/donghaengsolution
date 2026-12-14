@@ -1,0 +1,238 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <base href="/worklog/">
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>방문 업무 처리 - 동행솔루션</title>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<style>
+  :root {
+    --bg: #F6F7F5;
+    --paper: #FFFFFF;
+    --ink: #1F2A24;
+    --ink-soft: #5B6660;
+    --accent: #2F6E5B;
+    --accent-soft: #E6EEEA;
+    --line: #DADFD9;
+    --danger: #B3452F;
+    --danger-soft: #F7E9E5;
+    --warn: #9A6B14;
+    --warn-soft: #FBF1DD;
+  }
+
+  * { box-sizing: border-box; }
+
+  body {
+    margin: 0;
+    padding: 24px 14px 80px;
+    background: var(--bg);
+    font-family: "Pretendard", "Apple SD Gothic Neo", "Malgun Gothic", sans-serif;
+    color: var(--ink);
+    line-height: 1.55;
+  }
+
+  .app {
+    max-width: 640px;
+    margin: 0 auto;
+  }
+
+  .app__title {
+    font-size: 18px;
+    font-weight: 700;
+    text-align: center;
+    margin: 0 0 4px;
+  }
+
+  .app__subtitle {
+    text-align: center;
+    font-size: 13px;
+    color: var(--ink-soft);
+    margin: 0 0 20px;
+  }
+
+  /* 진행 단계 표시줄 */
+  .stepbar {
+    display: flex;
+    gap: 4px;
+    margin-bottom: 20px;
+  }
+
+  .stepbar__dot {
+    flex: 1;
+    height: 6px;
+    background: var(--line);
+    border-radius: 3px;
+  }
+
+  .stepbar__dot.done { background: var(--accent); }
+  .stepbar__dot.current { background: var(--accent); opacity: 0.55; }
+
+  .card {
+    background: var(--paper);
+    border: 1px solid var(--line);
+    padding: 20px;
+    margin-bottom: 14px;
+  }
+
+  .card.locked {
+    opacity: 0.45;
+    pointer-events: none;
+  }
+
+  .card__step {
+    font-size: 12px;
+    font-weight: 700;
+    color: var(--accent);
+    letter-spacing: 0.02em;
+    margin: 0 0 4px;
+  }
+
+  .card__title {
+    font-size: 16px;
+    font-weight: 700;
+    margin: 0 0 14px;
+  }
+
+  .field { margin-bottom: 14px; }
+
+  .field__label {
+    display: block;
+    font-size: 13px;
+    font-weight: 600;
+    color: var(--ink-soft);
+    margin-bottom: 6px;
+  }
+
+  input[type="text"], textarea, select {
+    width: 100%;
+    border: 1px solid var(--line);
+    padding: 10px 12px;
+    font-size: 14px;
+    font-family: inherit;
+    background: #FAFBF9;
+    color: var(--ink);
+  }
+
+  textarea { resize: vertical; min-height: 80px; }
+
+  .btn {
+    display: inline-block;
+    border: none;
+    padding: 12px 18px;
+    font-size: 14px;
+    font-weight: 700;
+    cursor: pointer;
+    background: var(--accent);
+    color: #fff;
+  }
+
+  .btn:disabled {
+    background: var(--line);
+    color: var(--ink-soft);
+    cursor: not-allowed;
+  }
+
+  .btn--ghost {
+    background: transparent;
+    color: var(--ink-soft);
+    border: 1px solid var(--line);
+  }
+
+  .btn--block { width: 100%; }
+
+  .btn-row { display: flex; gap: 8px; }
+
+  @media (max-width: 380px) {
+    .btn-row { flex-direction: column; }
+    body { padding: 16px 10px 60px; }
+  }
+
+  .schedule-item {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    border: 1px solid var(--line);
+    padding: 12px 14px;
+    margin-bottom: 8px;
+    cursor: pointer;
+  }
+
+  .schedule-item:hover { border-color: var(--accent); }
+  .schedule-item.selected { border-color: var(--accent); background: var(--accent-soft); }
+
+  .schedule-item__name { font-weight: 700; font-size: 14px; }
+  .schedule-item__meta { font-size: 12px; color: var(--ink-soft); }
+
+  .check-item {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    padding: 8px 0;
+    border-bottom: 1px dashed var(--line);
+    font-size: 14px;
+  }
+
+  .banner {
+    padding: 10px 12px;
+    font-size: 13px;
+    margin-bottom: 12px;
+    border-left: 3px solid var(--accent);
+    background: var(--accent-soft);
+  }
+
+  .banner--warn { border-color: var(--warn); background: var(--warn-soft); color: var(--warn); }
+  .banner--danger { border-color: var(--danger); background: var(--danger-soft); color: var(--danger); }
+
+  .sig-box {
+    border: 1px dashed var(--line);
+    background: #FAFBF9;
+    margin-bottom: 8px;
+  }
+
+  .sig-box canvas {
+    width: 100%;
+    height: 140px;
+    touch-action: none;
+    display: block;
+  }
+
+  .sig-status {
+    font-size: 13px;
+    color: var(--ink-soft);
+    margin-bottom: 4px;
+  }
+
+  .sig-status.done { color: var(--accent); font-weight: 700; }
+
+  .final-check {
+    font-size: 13px;
+    background: #FAFBF9;
+    border: 1px solid var(--line);
+    padding: 12px;
+    margin-bottom: 14px;
+  }
+
+  .final-check label {
+    display: flex;
+    gap: 8px;
+    align-items: flex-start;
+    margin-bottom: 8px;
+  }
+</style>
+</head>
+<body>
+<div class="app">
+  <p class="app__title">방문 업무 처리</p>
+  <p class="app__subtitle">동행솔루션 · 시작태그 → 서비스 → 기록 → 3자 서명 → 종료태그 → 전송</p>
+  <p id="orgBar" style="text-align:center;font-size:12px;color:var(--ink-soft);margin:0 0 14px;"></p>
+
+  <div class="stepbar" id="stepbar"></div>
+  <div id="banners"></div>
+  <div id="steps"></div>
+</div>
+
+<script src="supabase-client.js"></script>
+<script src="worklog-flow.js"></script>
+</body>
+</html>
