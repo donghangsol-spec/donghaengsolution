@@ -5,7 +5,7 @@
   const pad = n => String(n).padStart(2, '0');
   const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
   const FREQ = { daily: '매일', weekly: '매주', monthly: '매월', quarterly: '분기', half: '반기', yearly: '매년', event: '있을 때마다' };
-  const CATS = ['안전·시설', '감염·위생', '급식', '보건·의약품', '직원교육', '회의·조사', '민원·대외'];
+  const CATS = ['재가 주기업무', '안전·시설', '감염·위생', '급식', '보건·의약품', '직원교육', '회의·조사', '민원·대외'];
 
   const meetingFields = [
     { key: 'time', label: '시간', type: 'text', ph: '예: 14:00~15:00' }, { key: 'place', label: '장소', type: 'text' },
@@ -24,7 +24,24 @@
     ['edu_resident_rights', '입소자 대상 인권교육', 'yearly']
   ];
 
+  const HC = [
+    { key: 'hc_daily', cat: '재가 주기업무', name: '재가 일일업무 체크리스트', freq: 'daily', kind: 'check', items: [
+      ['rfid', '전일 RFID(태그) 전송내역 점검'], ['sched', '서비스·라운딩 일정 확인'], ['expire', '인정유효기간 만료 예정자 확인'], ['docs', '계약서 등 서류 준비'],
+      ['rounding', '관리자 라운딩(수급자 방문)'], ['worklog', '업무수행일지 작성'], ['consult', '수급자·요양보호사 상담(고충 포함)'], ['planchg', '급여제공계획 변경 필요 여부 확인'],
+      ['copay', '본인부담금 수납 확인'], ['attend', '상근직 출퇴근 관리'], ['duty', '근무일지 작성'], ['ledger', '회계장부 입력']] },
+    { key: 'hc_weekly', cat: '재가 주기업무', name: '재가 주간업무 체크리스트', freq: 'weekly', kind: 'check', items: [
+      ['record', '급여제공기록지 제공(주간)'], ['change', '상태변화기록지 작성 점검'], ['staffchg', '요양보호사 변경 시 상담일지 작성']] },
+    { key: 'hc_monthly', cat: '재가 주기업무', name: '재가 월간업무 체크리스트', freq: 'monthly', kind: 'check', items: [
+      ['docs', '수급자 서류 취합·관리'], ['claim', '급여비용 청구(공단)'], ['statement', '급여비용명세서 발급'], ['record', '급여제공기록지 제공(월간)'], ['leave', '연차 현황 파악'],
+      ['payslip', '급여명세서 작성·제공'], ['tax', '근로·퇴직소득세 및 지방소득세 신고'], ['ledger', '본인부담금 수납대장 관리'], ['unpaid', '본인부담금 미납 관리'], ['contract', '급여계약 통보'],
+      ['visitplan', '관리자 방문일정 수립'], ['schedule', '일정표 제공(요양보호사·수급자)'], ['meeting', '직원회의 실시'], ['attend', '출퇴근 기록 정리'], ['selfcheck', '자가진단 모니터링']] },
+    { key: 'hc_quarterly', cat: '재가 주기업무', name: '재가 분기업무 체크리스트', freq: 'quarterly', kind: 'check', items: [
+      ['welfare', '직원복지(포상) 집행'], ['committee', '운영위원회 회의 실시'], ['staffconsult', '직원 상담 관리']] },
+    { key: 'hc_half', cat: '재가 주기업무', name: '재가 반기업무 체크리스트', freq: 'half', kind: 'check', items: [
+      ['case', '사례관리 회의 및 평가'], ['planreview', '급여제공계획서 5개월 경과 수급자 재평가 검토']] }
+  ];
   const T = [
+    ...HC,
     // 안전·시설
     { key: 'fire_check', cat: '안전·시설', name: '소방시설 자체점검', freq: 'monthly', kind: 'check', items: [
       ['ext', '소화기 비치 위치·압력 게이지 정상'], ['exit', '비상구·피난통로에 물건 없음'], ['sign', '유도등·비상조명 점등'], ['alarm', '자동화재탐지설비 수신기 정상 표시'],
