@@ -270,7 +270,7 @@
     $('#drPWho').innerHTML = st.residents.map(r => `<option value="${r.id}"${r.id === cur ? ' selected' : ''}>${esc(r.name)}${r.room ? ' · ' + esc(r.room) : ''}${r.discharge_date ? ' (퇴소)' : ''}</option>`).join('');
     if (!$('#drPYm').value) $('#drPYm').value = st.ym;
     const saved = store.get(coKey());
-    if (!$('#drPCode').value) $('#drPCode').value = saved.code || '';
+    if (!$('#drPCode').value) $('#drPCode').value = saved.code || (companies.find(c => c.id === companyId) || {}).institution_code || '';
     $('#drPCond').innerHTML = [...D.CONDITIONS, ['매트리스', '방석', '쿠션']].map(list => `<div>${list.map(c => `<label class="drCb"><input type="checkbox" value="${esc(c)}"> ${esc(c)}</label>`).join('')}</div>`).join('');
     $('#drPMsg').textContent = '';
   }
