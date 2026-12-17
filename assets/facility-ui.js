@@ -5,7 +5,8 @@
   const F = window.DHFacility;
   const st = { company: null, ready: null, recipients: [], grades: [], events: [], assessments: [], plans: [], selected: null, creating: false, tab: 'info', ym: null, editingPlan: null };
   const GRADES = ['1등급', '2등급', '3등급', '4등급', '5등급', '인지지원등급', '등급외'];
-  const COPAYS = [0, 6, 9, 15, 20];
+  const COPAYS = [20, 12, 8, 0]; // 시설급여 본인부담률: 일반 20%, 감경 12%·8%, 기초수급 0%
+  const copayList = cur => (cur === null || cur === undefined || cur === '' || COPAYS.includes(Number(cur)) ? COPAYS : [...COPAYS, Number(cur)]);
   const pad = n => String(n).padStart(2, '0');
   const today = () => { const d = new Date(); return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`; };
   const nowIso = () => new Date().toISOString();
@@ -160,7 +161,7 @@
   function renderInfo(r) {
     const v = r || { care_setting: '시설', admission_type: '일반' };
     $('#rsGrade').innerHTML = opts(GRADES, v.care_grade, '-');
-    $('#rsCopay').innerHTML = opts(COPAYS, v.copay_rate, '-');
+    $('#rsCopay').innerHTML = opts(copayList(v.copay_rate), v.copay_rate, '-');
     $('#rsAdmType').innerHTML = opts(F.ADMISSION_TYPES, v.admission_type || '일반');
     $('#rsCg').innerHTML = empOpts(v.primary_caregiver_id);
     Object.entries(INFO).forEach(([id, k]) => { const el = $('#' + id); if (el.tagName !== 'SELECT') el.value = v[k] ?? ''; else if (!['rsGrade', 'rsCopay', 'rsAdmType', 'rsCg'].includes(id)) el.value = v[k] ?? ''; });
@@ -215,7 +216,7 @@
   // 등급·본인부담률 이력
   function renderGrade(r) {
     $('#ghGrade').innerHTML = opts(GRADES, r.care_grade);
-    $('#ghCopay').innerHTML = opts(COPAYS, r.copay_rate);
+    $('#ghCopay').innerHTML = opts(copayList(r.copay_rate), r.copay_rate);
     const rows = st.grades.filter(g => g.recipient_id === r.id);
     $('#ghBody').innerHTML = rows.length ? rows.map(g => `<tr><td>${esc(g.start_date)} ~ ${esc(g.end_date || '현재')}</td><td>${esc(g.care_grade)}</td><td>${g.copay_rate}%</td><td>${esc(g.note || '')}</td><td>${can(['owner', 'admin']) ? `<button class="btn secondary" type="button" onclick="fcDel('recipient_grade_history','${g.id}')">삭제</button>` : ''}</td></tr>`).join('') : '<tr><td colspan="5" class="muted">등록된 이력이 없습니다. 등급 판정·변경 때마다 추가해 주세요.</td></tr>';
     $('#ghMsg').textContent = can(['owner', 'admin', 'reviewer']) ? '' : '이력 추가는 검토자 이상만 할 수 있습니다.';
