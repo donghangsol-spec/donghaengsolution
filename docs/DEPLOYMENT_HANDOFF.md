@@ -95,3 +95,10 @@ NEXT의 [수급자] [종사자] [일정관리] 메뉴는 아래 SQL을 적용해
 - 비밀번호 재설정 메일 주소: `/worklog/reset-password.html`. Supabase Auth → URL Configuration → Redirect URLs에 `https://donghangsolution.co.kr/worklog/reset-password*`가 허용되어 있어야 한다.
 - Edge Function `parse-care-plan-doc`가 Origin을 검사한다면 `https://donghangsolution.co.kr`을 허용 목록에 추가해야 한다.
 - 예전 Netlify 사이트는 당분간 그대로 두며, 사이트 안 링크는 모두 `/worklog`로 바꿨다. `assets/worklog-sso.js`는 남은 옛 링크를 `/worklog`로 돌리기만 한다(토큰 전달 없음).
+
+## 요양원(시설급여) 1단계 — 2026-12-17
+- NEXT 메뉴 `요양원 현황`, `입소자 관리카드` 추가 (assets/facility.js, assets/facility-ui.js).
+- DB: `supabase/migrations/20261217210000_facility_residents.sql` — recipients에 시설 컬럼(care_setting, admission_type, room, admission_date, discharge_date, discharge_reason) 추가, 표 4개(recipient_grade_history, resident_events, care_assessments, facility_care_plans) 생성. 운영 프로젝트 rcyqwyrzpqbqhyurwhpy에 수동 적용.
+- 예정일 규칙: 입소일까지 초기 평가, 이후 반기. 욕창위험도 18점 이하면 분기. 급여제공계획 반기 재수립, 평가 예정 180/360일. 등급 만료 90일 전부터 표시.
+- 재가 [수급자] 화면은 care_setting='시설'을 숨김.
+- 다음 단계: 2단계 일상 급여기록지(식사·목욕·배설·투약·프로그램)와 미입력 현황, 3단계 요양비·본인부담금.

@@ -43,7 +43,7 @@
     showNotice('');
     if (state.company !== cid) { state.selected = null; state.pending = []; state.editingRecipient = null; hideRecipientForm(); }
     state.ready = true; state.company = cid; state.loadedYm = ym;
-    state.recipients = r.data || []; state.schedules = s.data || [];
+    state.recipients = (r.data || []).filter(x => x.care_setting !== '시설'); // 요양원 입소자는 [입소자 관리카드]에서 관리 state.schedules = s.data || [];
     if (state.selected && !state.recipients.some(x => x.id === state.selected)) state.selected = null;
     render();
   }
