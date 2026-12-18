@@ -91,5 +91,30 @@ table{width:100%;border-collapse:collapse;table-layout:fixed;margin-bottom:7px}t
 ${p.rewrite_reason ? `<div style="font-size:9pt">재작성 사유: ${esc(p.rewrite_reason)}</div>` : ''}</body></html>`;
   }
 
-  root.DHHomecarePlans = { SERVICES, AREAS, CYCLES, CONSENT, REWRITE, OPINION, latestOf, fiscalYearOf, alerts, totals, validate, rewrite, buildPrint, addMonths };
+  // 수급자 신규 계약 → 급여청구 업무 흐름 (재가)
+  const FLOW = [
+    { stage: '1. 계약 당일 (수급자 댁 방문)', items: [
+      ['docs', '서류 수령: 장기요양인정서, 개인별장기요양이용계획서, 복지용구급여확인서(스캔 보관)'],
+      ['contract', '계약서·개인정보 이용동의서 작성 (수급자 보관용 계약서 1부 전달)'],
+      ['guide', '수급자 안내문 제공·대면 설명 (욕창·낙상·탈수 예방, 감염·치매 예방, 노인인권, 급여제공 범위, 직원 인권보호)'],
+      ['assess', '기초평가·욕구사정 (낙상, 욕창, 인지, 욕구)']] },
+    { stage: '2. 계약 이후 (공단)', items: [
+      ['nhis_contract', '공단 급여계약 등록'],
+      ['plan', '급여제공계획서 작성 → 설명·확인서명 → 공단 통보'],
+      ['schedule', '급여계약내용 등록(일정 등록)']] },
+    { stage: '3. 서비스 제공', items: [
+      ['assign', '요양보호사 배정·첫 서비스 동행'], ['manager', '관리자 업무수행(첫 달 방문·상담 기록)']] },
+    { stage: '4. 서비스 종료·청구', items: [
+      ['claim', '공단 급여비용 청구'], ['copay', '본인부담금 청구·명세서 발급']] }
+  ];
+  const FLOW_KEYS = FLOW.flatMap(s => s.items.map(i => i[0]));
+  // done: {key: 'YYYY-MM-DD'} / planNotified: 통보된 계획서가 있으면 plan 자동 완료
+  function flowProgress(done, planNotified) {
+    const d = { ...(done || {}) };
+    if (planNotified && !d.plan) d.plan = planNotified;
+    const left = FLOW_KEYS.filter(k => !d[k]);
+    return { done: d, total: FLOW_KEYS.length, count: FLOW_KEYS.length - left.length, left };
+  }
+
+  root.DHHomecarePlans = { FLOW, FLOW_KEYS, flowProgress, SERVICES, AREAS, CYCLES, CONSENT, REWRITE, OPINION, latestOf, fiscalYearOf, alerts, totals, validate, rewrite, buildPrint, addMonths };
 })(typeof globalThis !== 'undefined' ? globalThis : this);

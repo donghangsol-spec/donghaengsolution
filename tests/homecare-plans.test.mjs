@@ -33,3 +33,12 @@ assert.deepEqual([rw.replaces_id, rw.nhis_notified_on, rw.consent_on, rw.written
 const html = H.buildPrint({ plan: { service_type: '방문요양', written_on: '2026-12-18', items: [item], opinion: { lti_diff: '<사유>' }, consent_by: '보호자' }, recipient: { name: '가상', guardian_name: '보호' }, nameOf: () => '', facilityName: 'x' });
 assert.ok(html.includes('&lt;사유&gt;') && html.includes('일 30분') && html.includes('미통보') && html.includes('보호'));
 console.log('homecare-plans tests passed');
+
+// 계약 업무 흐름
+const fp = plain(H.flowProgress({ docs: '2026-12-01', contract: '2026-12-01' }, '2026-12-03'));
+assert.equal(fp.total, H.FLOW_KEYS.length);
+assert.equal(fp.count, 3, '통보된 계획서는 자동 완료');
+assert.equal(fp.done.plan, '2026-12-03');
+assert.ok(fp.left.includes('nhis_contract') && !fp.left.includes('plan'));
+assert.equal(new Set(H.FLOW_KEYS).size, H.FLOW_KEYS.length);
+console.log('flow ok');

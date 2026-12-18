@@ -38,7 +38,15 @@
     { key: 'hc_quarterly', cat: '재가 주기업무', name: '재가 분기업무 체크리스트', freq: 'quarterly', kind: 'check', items: [
       ['welfare', '직원복지(포상) 집행'], ['committee', '운영위원회 회의 실시'], ['staffconsult', '직원 상담 관리']] },
     { key: 'hc_half', cat: '재가 주기업무', name: '재가 반기업무 체크리스트', freq: 'half', kind: 'check', items: [
-      ['case', '사례관리 회의 및 평가'], ['planreview', '급여제공계획서 5개월 경과 수급자 재평가 검토']] }
+      ['case', '사례관리 회의 및 평가'], ['simple_pay', '간이지급명세서 제출'], ['baseline', '기초평가(낙상·욕창·인지) 실시'], ['rights', '노인인권 교육'], ['capacity', '역량강화 교육'],
+      ['planreview', '급여제공계획서 5개월 경과 수급자 재평가 검토']] },
+    { key: 'hc_yearly', cat: '재가 주기업무', name: '재가 연간업무 체크리스트', freq: 'yearly', kind: 'check', items: [
+      ['rules', '운영규정 교육 실시'], ['legal_edu', '법정의무교육 실시'], ['refresher', '요양보호사 보수교육'], ['staff_edu', '직원교육'], ['crime', '범죄경력 조회 회신서 갱신'],
+      ['health', '직원 건강검진'], ['insurance', '배상책임보험 재가입'], ['monitor', '급여제공계획 평가(모니터링)'], ['needs', '정기 욕구사정'], ['plan_notify', '급여제공계획서 통보(연 1회 이상)'],
+      ['wage', '임금협의 및 근로계약']] },
+    { key: 'hc_irregular', cat: '재가 주기업무', name: '재가 비정기 업무 기록', freq: 'event', kind: 'form', fields: [
+      { key: 'type', label: '업무', type: 'select', options: ['수급자 계약', '수급자 계약해지', '변경계약서 작성', '요양보호사 입사처리', '요양보호사 퇴사처리', '사회보험 점검', '기관 현지조사(건강보험공단)', '노무 현장 점검(고용노동부)', '기타'] },
+      { key: 'target', label: '대상(이니셜 등)', type: 'text' }, { key: 'content', label: '처리 내용', type: 'textarea' }, { key: 'result', label: '결과·후속 조치', type: 'textarea' }] }
   ];
   const T = [
     ...HC,
