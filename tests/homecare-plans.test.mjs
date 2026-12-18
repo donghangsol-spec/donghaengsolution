@@ -43,3 +43,13 @@ assert.equal(fp.done.plan, '2026-12-03');
 assert.ok(fp.left.includes('nhis_contract') && !fp.left.includes('plan'));
 assert.equal(new Set(H.FLOW_KEYS).size, H.FLOW_KEYS.length);
 console.log('flow ok');
+
+assert.equal(H.validateTemp({ date: '2026-12-01', reason: '기타', change: '' }).includes('적어'), true);
+assert.match(H.validateTemp({ date: '2026-12-01', reason: '요양보호사 요청', change: '시간 변경' }), /미리 설명/);
+assert.equal(H.validateTemp({ date: '2026-12-01', reason: '외출(병원) 동행 종료시간 초과', change: '60→120분' }), null);
+const tp = [{ recipient_id: 'r1', written_on: '2026-09-01' }];
+const tc = (d, data = {}) => ({ recipient_id: 'r1', record_date: d, data });
+assert.deepEqual(H.tempAlerts(R, [tc('2026-11-01'), tc('2026-12-01')], tp, '2026-12-18').length, 0);
+assert.match(H.tempAlerts(R, [tc('2026-11-01'), tc('2026-11-20'), tc('2026-12-01')], tp, '2026-12-18')[0].text, /3회/);
+assert.equal(H.tempAlerts(R, [tc('2026-12-01', { lasting: true })], tp, '2026-12-18')[0].level, 'red');
+assert.equal(H.tempAlerts(R, [tc('2026-12-01', { lasting: true })], [{ recipient_id: 'r1', written_on: '2026-12-05' }], '2026-12-18').length, 0, '재작성 후 해소');

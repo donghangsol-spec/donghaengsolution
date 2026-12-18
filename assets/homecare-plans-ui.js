@@ -11,7 +11,7 @@
   const opts = (list, cur, blank = '-') => `<option value="">${blank}</option>` + list.map(v => `<option${v === cur ? ' selected' : ''}>${esc(v)}</option>`).join('');
   const fyKey = () => 'dh-fy-start-' + companyId;
   const fyStart = () => { try { return Number(localStorage.getItem(fyKey())) || 1; } catch { return 1; } };
-  const st = { seq: 0, company: null, ready: null, recs: [], plans: [], flows: [], contracts: [], flowOk: true, sel: null, plan: null, onlyWarn: false, q: '' };
+  const st = { seq: 0, company: null, ready: null, recs: [], plans: [], flows: [], contracts: [], temps: [], flowOk: true, sel: null, plan: null, onlyWarn: false, q: '' };
   const COLOR = { red: 'bad', brown: 'warn', amber: 'warn' };
 
   $('#hpRoot').innerHTML = `<style>
@@ -29,6 +29,10 @@
 <div class="toolbar" style="margin-top:8px;justify-content:flex-start;flex-wrap:wrap"><label class="muted">개인별장기요양이용계획서 최근 발급일 <input id="hpLti" type="date" style="padding:6px;border:1px solid #cbd5e1;border-radius:7px"></label><button id="hpLtiSave" class="btn secondary" type="button">저장</button><span id="hpLtiMsg" class="muted"></span></div>
 <div class="tablewrap" style="margin-top:8px"><table><thead><tr><th>작성일</th><th>급여종류</th><th>시작일</th><th>동의</th><th>공단 통보</th><th>재작성 사유</th><th></th></tr></thead><tbody id="hpHist"></tbody></table></div></div>
 <div class="card" id="hpDcCard" style="margin-top:13px"><div class="toolbar"><div><div class="sectionTitle" style="font-size:16px">주야간보호 이용계약서 (표준약관 제10068호)</div><div class="muted" id="hpDcSub"></div></div><div class="toolbar"><button id="hpDcSave" class="btn primary" type="button">저장</button><button id="hpDcPrint" class="btn secondary" type="button">계약서 출력</button></div></div><div id="hpDc" style="margin-top:8px"></div><span id="hpDcMsg" class="muted"></span></div>
+<div class="card" id="hpTmpCard" style="margin-top:13px"><div class="toolbar"><div><div class="sectionTitle" style="font-size:16px">일시적 변경 기록</div><div class="muted">계획서와 다르게 그날만 급여내용·시간·횟수를 바꿔 제공했으면 건마다 적습니다. 단순히 시간대만 바뀐 것(오전→오후)은 적지 않아도 됩니다. 변경이 오래 이어지거나 기능상태가 바뀌었으면 [재작성]으로 계획서를 다시 쓰고 공단에 통보하세요.</div></div></div>
+<div class="form" style="margin-top:8px"><label>날짜<input id="hpTDate" type="date"></label><label>사유<select id="hpTReason"></select></label><label style="grid-column:span 2">변경 내용<input id="hpTChange" maxlength="300" placeholder="예: 병원 동행으로 60분 → 120분"></label><label style="grid-column:span 2">함께 적은 기록지<input id="hpTWhere" maxlength="100" placeholder="예: 급여제공기록지 특이사항"></label></div>
+<div class="toolbar" style="margin-top:6px;justify-content:flex-start;flex-wrap:wrap"><label style="display:inline-flex;gap:5px;align-items:center"><input id="hpTExpl" type="checkbox" style="width:auto;margin:0"> 수급자(보호자)에게 미리 설명함</label><label style="display:inline-flex;gap:5px;align-items:center"><input id="hpTLast" type="checkbox" style="width:auto;margin:0"> 앞으로도 계속될 변경임</label><button id="hpTAdd" class="btn primary" type="button">기록 추가</button><span id="hpTMsg" class="muted"></span></div>
+<div class="tablewrap" style="margin-top:8px"><table><thead><tr><th>날짜</th><th>사유</th><th>변경 내용</th><th>기록지</th><th>설명</th><th></th></tr></thead><tbody id="hpTList"></tbody></table></div></div>
 <div class="card" id="hpFlowCard" style="margin-top:13px"><div class="toolbar"><div><div class="sectionTitle" style="font-size:16px">신규 계약 → 급여청구 업무 흐름</div><div class="muted" id="hpFlowSum"></div></div><button id="hpFlowSave" class="btn primary" type="button">체크 저장</button></div><div id="hpFlow" style="margin-top:8px"></div><span id="hpFlowMsg" class="muted"></span></div>
 <div class="card" id="hpForm" hidden style="margin-top:13px"><div class="toolbar"><div class="sectionTitle" id="hpFormTitle" style="font-size:16px"></div><span id="hpLock"></span></div>
 <div class="form" style="margin-top:8px"><label>급여종류<select id="hpSvc"></select></label><label>작성일<input id="hpWritten" type="date"></label><label>급여제공 시작일<input id="hpStart" type="date"></label><label>적용기간 시작<input id="hpPs" type="date"></label><label>적용기간 끝<input id="hpPe" type="date"></label><label>반영한 이용계획서 발급일<input id="hpPlti" type="date"></label><label>작성자<select id="hpWriter"></select></label><label>총괄확인자<select id="hpConfirmer"></select></label></div>
@@ -49,9 +53,9 @@
     const [r, p, f] = await Promise.all([
       sb.from('recipients').select('*').eq('company_id', cid).order('name'),
       sb.from('homecare_plans').select('*').eq('company_id', cid).order('written_on', { ascending: false }).limit(5000),
-      sb.from('resident_care_records').select('*').eq('company_id', cid).in('template_key', ['hc_contract_flow', 'hc_daycare_contract']).order('record_date', { ascending: false }).limit(5000)
+      sb.from('resident_care_records').select('*').eq('company_id', cid).in('template_key', ['hc_contract_flow', 'hc_daycare_contract', 'hc_plan_tempchg']).order('record_date', { ascending: false }).limit(5000)
     ]);
-    st.flowOk = !f.error; st.flows = (f.data || []).filter(x => x.template_key === 'hc_contract_flow'); st.contracts = (f.data || []).filter(x => x.template_key === 'hc_daycare_contract');
+    st.flowOk = !f.error; st.flows = (f.data || []).filter(x => x.template_key === 'hc_contract_flow'); st.contracts = (f.data || []).filter(x => x.template_key === 'hc_daycare_contract'); st.temps = (f.data || []).filter(x => x.template_key === 'hc_plan_tempchg');
     if (my !== st.seq || cid !== companyId) return;
     const err = r.error || p.error, n = document.querySelector('.hpNotice');
     if (err) { st.ready = false; n.hidden = false; n.innerHTML = missing(err) ? '<b>데이터베이스 준비가 필요합니다.</b> 관리자가 Supabase SQL Editor(프로젝트 rcyqwyrzpqbqhyurwhpy)에서 <b>재가_급여제공계획서_DB적용.sql</b>을 한 번 실행하면 쓸 수 있습니다.' : esc('불러오지 못했습니다: ' + err.message); return render(); }
@@ -68,7 +72,7 @@
   const flowOf = rid => st.flows.find(x => x.recipient_id === rid);
   const contractOf = rid => st.contracts.find(x => x.recipient_id === rid);
   const notifiedOf = rid => st.plans.filter(p => p.recipient_id === rid && p.nhis_notified_on).map(p => p.nhis_notified_on).sort()[0] || null;
-  const alertsOf = r => { const a = H.alerts(r, st.plans, today(), fyStart()), f = flowOf(r.id); if (f) { const pr = H.flowProgress(f.data?.done, notifiedOf(r.id), contractOf(r.id)?.data?.contract_on); if (pr.left.length) a.push({ level: 'amber', text: `계약 업무 ${pr.left.length}개 남음` }); } return a; };
+  const alertsOf = r => { const a = H.alerts(r, st.plans, today(), fyStart()), f = flowOf(r.id); if (f) { const pr = H.flowProgress(f.data?.done, notifiedOf(r.id), contractOf(r.id)?.data?.contract_on); if (pr.left.length) a.push({ level: 'amber', text: `계약 업무 ${pr.left.length}개 남음` }); } a.push(...H.tempAlerts(r, st.temps, st.plans, today())); return a; };
   const chip = a => `<span class="chip ${a.level === 'brown' ? 'brown' : COLOR[a.level]}" style="margin:2px 4px 2px 0">${esc(a.text)}</span>`;
   function render() { $('#hpFy').value = String(fyStart()); renderList(); renderPanel(); }
   function renderList() {
@@ -91,8 +95,31 @@
     $('#hpHist').innerHTML = mine.length ? mine.map(p => `<tr><td>${esc(p.written_on)}</td><td>${esc(p.service_type)}</td><td>${esc(p.start_on || '')}</td><td>${p.consent_on ? esc(p.consent_on) : '<span class="chip warn">없음</span>'}</td><td>${p.nhis_notified_on ? esc(p.nhis_notified_on) : '<span class="chip warn">미통보</span>'}</td><td>${esc(p.rewrite_reason || '')}</td><td><button class="btn secondary" type="button" data-id="${p.id}">열기</button></td></tr>`).join('') : '<tr><td colspan="7" class="muted">계획서가 없습니다. [새 계획서]를 눌러 작성하세요.</td></tr>';
     $('#hpHist').querySelectorAll('button[data-id]').forEach(b => b.onclick = () => openForm(st.plans.find(p => p.id === b.dataset.id)));
     if (!st.plan) $('#hpForm').hidden = true;
-    renderFlow(r); renderContract(r);
+    renderFlow(r); renderContract(r); renderTemps(r);
   }
+  function renderTemps(r) {
+    $('#hpTmpCard').hidden = !st.flowOk; if (!st.flowOk) return;
+    if (!$('#hpTReason').options.length) $('#hpTReason').innerHTML = opts(H.TEMP_REASONS, '');
+    if (!$('#hpTDate').value) $('#hpTDate').value = today();
+    const mine = st.temps.filter(t => t.recipient_id === r.id);
+    $('#hpTList').innerHTML = mine.length ? mine.map(t => `<tr><td>${esc(t.record_date)}</td><td>${esc(t.data?.reason || '')}${t.data?.lasting ? ' <b style="color:var(--bad)">(지속)</b>' : ''}</td><td>${esc(t.data?.change || '')}</td><td>${esc(t.data?.where || '')}</td><td>${t.data?.explained ? '함' : '-'}</td><td><button type="button" class="btn secondary" data-tdel="${t.id}" style="padding:3px 8px">삭제</button></td></tr>`).join('') : '<tr><td colspan="6" class="muted">기록이 없습니다.</td></tr>';
+    $('#hpTList').querySelectorAll('[data-tdel]').forEach(b => b.onclick = async () => {
+      if (!confirm('이 기록을 삭제할까요?')) return;
+      const { data, error } = await sb.from('resident_care_records').delete().eq('id', b.dataset.tdel).eq('company_id', companyId).select('id');
+      if (error || !data?.length) return ($('#hpTMsg').textContent = error ? '삭제하지 못했습니다: ' + error.message : '삭제는 검토자 이상만 할 수 있습니다.');
+      st.temps = st.temps.filter(x => x.id !== b.dataset.tdel); renderList(); renderPanel();
+    });
+  }
+  $('#hpTAdd').onclick = async () => {
+    const r = st.recs.find(x => x.id === st.sel), t = { date: $('#hpTDate').value, reason: $('#hpTReason').value, change: $('#hpTChange').value.trim(), where: $('#hpTWhere').value.trim(), explained: $('#hpTExpl').checked, lasting: $('#hpTLast').checked };
+    const bad = H.validateTemp(t); if (bad) return ($('#hpTMsg').textContent = bad);
+    const { date, ...data } = t;
+    const { data: out, error } = await sb.from('resident_care_records').insert({ company_id: companyId, recipient_id: r.id, template_key: 'hc_plan_tempchg', record_date: date, data }).select('*');
+    if (error || !out?.length) return ($('#hpTMsg').textContent = error ? '저장하지 못했습니다: ' + error.message : '저장 권한이 없습니다.');
+    st.temps = [out[0], ...st.temps].sort((a, b) => b.record_date.localeCompare(a.record_date));
+    $('#hpTChange').value = ''; $('#hpTWhere').value = ''; $('#hpTExpl').checked = false; $('#hpTLast').checked = false;
+    renderList(); renderPanel(); $('#hpTMsg').textContent = t.lasting ? '저장했습니다. 계속될 변경이므로 계획서를 [재작성]하고 동의·공단 통보를 하세요.' : '저장했습니다.';
+  };
   function renderFlow(r) {
     if (!st.flowOk) { $('#hpFlow').innerHTML = '<div class="muted">요양원 5단계 DB(간호·재활·프로그램) 적용 후 사용할 수 있습니다.</div>'; $('#hpFlowSave').hidden = true; $('#hpFlowSum').textContent = ''; return; }
     const f = flowOf(r.id), auto = notifiedOf(r.id), cOn = contractOf(r.id)?.data?.contract_on, pr = H.flowProgress(f?.data?.done, auto, cOn);

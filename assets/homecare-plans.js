@@ -121,5 +121,23 @@ ${p.rewrite_reason ? `<div style="font-size:9pt">재작성 사유: ${esc(p.rewri
     return { done: d, total: FLOW_KEYS.length, count: FLOW_KEYS.length - left.length, left };
   }
 
-  root.DHHomecarePlans = { FLOW, FLOW_KEYS, flowProgress, SERVICES, AREAS, CYCLES, CONSENT, REWRITE, OPINION, latestOf, fiscalYearOf, alerts, totals, validate, rewrite, buildPrint, addMonths };
+  // 일시적 변경(계획서를 다시 쓰지 않고 그날만 다르게 제공한 경우) 기록
+  const TEMP_REASONS = ['수급자(보호자) 요청', '요양보호사 요청', '등록 일정과 태그 전송시간 다름', '외출(병원) 동행 종료시간 초과', '요양보호사 교체', '수급자 상태변화(일시적)', '기타'];
+  function validateTemp(t) {
+    if (!valid(t.date)) return '변경한 날짜를 입력하세요.';
+    if (!TEMP_REASONS.includes(t.reason)) return '변경 사유를 고르세요.';
+    if (!String(t.change || '').trim()) return '무엇이 어떻게 바뀌었는지(급여내용·시간·횟수) 적어 주세요.';
+    if (t.reason === '요양보호사 요청' && !t.explained) return '요양보호사 요청으로 바꿀 때는 사유와 변경 시간을 수급자에게 미리 설명해야 합니다. 설명했으면 체크하세요.';
+    return null;
+  }
+  // temps: 그 수급자의 일시적 변경 기록(data 포함). 계획서보다 나중에 "오래 지속"으로 표시됐거나 60일에 3번 이상이면 재작성 검토.
+  function tempAlerts(rec, temps, plans, today) {
+    const mine = temps.filter(t => t.recipient_id === rec.id), last = latestOf(plans, rec.id), out = [];
+    const since = addMonths(today, -2), recent = mine.filter(t => t.record_date >= since && (!last || t.record_date >= last.written_on));
+    const lasting = mine.filter(t => t.data?.lasting && (!last || t.record_date >= last.written_on));
+    if (lasting.length) out.push({ level: 'red', text: '오래 이어지는 변경 → 급여제공계획서 재작성 필요' });
+    else if (recent.length >= 3) out.push({ level: 'brown', text: `최근 2개월 일시적 변경 ${recent.length}회 → 계속되면 계획서 변경 검토` });
+    return out;
+  }
+  root.DHHomecarePlans = { TEMP_REASONS, validateTemp, tempAlerts, FLOW, FLOW_KEYS, flowProgress, SERVICES, AREAS, CYCLES, CONSENT, REWRITE, OPINION, latestOf, fiscalYearOf, alerts, totals, validate, rewrite, buildPrint, addMonths };
 })(typeof globalThis !== 'undefined' ? globalThis : this);
