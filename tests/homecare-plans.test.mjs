@@ -38,6 +38,7 @@ console.log('homecare-plans tests passed');
 const fp = plain(H.flowProgress({ docs: '2026-12-01', contract: '2026-12-01' }, '2026-12-03'));
 assert.equal(fp.total, H.FLOW_KEYS.length);
 assert.equal(fp.count, 3, '통보된 계획서는 자동 완료');
+assert.equal(plain(H.flowProgress({}, null, '2026-12-01')).done.contract, '2026-12-01');
 assert.equal(fp.done.plan, '2026-12-03');
 assert.ok(fp.left.includes('nhis_contract') && !fp.left.includes('plan'));
 assert.equal(new Set(H.FLOW_KEYS).size, H.FLOW_KEYS.length);
