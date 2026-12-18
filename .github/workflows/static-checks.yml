@@ -32,6 +32,7 @@ jobs:
       - run: node tests/care-reports.test.mjs
       - run: node tests/resident-import.test.mjs
       - run: node tests/homecare-plans.test.mjs
+      - run: node tests/homecare-visits.test.mjs
       - run: node tests/daycare-contract.test.mjs
       - run: node tests/payslip.test.mjs
       - run: node tests/withholding.test.mjs
