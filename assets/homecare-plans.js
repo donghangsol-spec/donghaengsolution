@@ -100,18 +100,23 @@ ${p.rewrite_reason ? `<div style="font-size:9pt">재작성 사유: ${esc(p.rewri
       ['assess', '기초평가·욕구사정 (낙상, 욕창, 인지, 욕구)']] },
     { stage: '2. 계약 이후 (공단)', items: [
       ['nhis_contract', '공단 급여계약 등록'],
-      ['plan', '급여제공계획서 작성 → 설명·확인서명 → 공단 통보'],
-      ['schedule', '급여계약내용 등록(일정 등록)']] },
+      ['plan', '급여제공계획서 작성 → 출력해 설명·확인서명 → 공단 통보'],
+      ['schedule', '급여계약내용 등록(일정 등록)'],
+      ['tag', '태그(비콘) 신청·수급자 댁 부착, 부착 위치 공단 등록'],
+      ['medicaid', '의료수급권자는 관할 시군구에 "장기요양기관 입소·이용신청서" 제출']] },
     { stage: '3. 서비스 제공', items: [
-      ['assign', '요양보호사 배정·첫 서비스 동행'], ['manager', '관리자 업무수행(첫 달 방문·상담 기록)']] },
-    { stage: '4. 서비스 종료·청구', items: [
-      ['claim', '공단 급여비용 청구'], ['copay', '본인부담금 청구·명세서 발급']] }
+      ['sched_give', '서비스 제공 일정표 제공(출력·문자)'], ['rfid', '급여제공(RFID 전송) 확인'],
+      ['grade5', '5등급은 인지활동 계획 수립·실시'], ['manager', '관리자·사회복지사 업무수행일지 작성(월 1회 이상)']] },
+    { stage: '4. 서비스 종료·청구 (월 단위)', items: [
+      ['tagcheck', 'RFID 태그 점검(월간 내역) + 급여제공기록지 점검'], ['claim', '공단 급여비용 청구'],
+      ['copay', '본인부담금 청구(청구서·급여비용명세서 발송)'], ['paid', '본인부담금 수납']] }
   ];
   const FLOW_KEYS = FLOW.flatMap(s => s.items.map(i => i[0]));
   // done: {key: 'YYYY-MM-DD'} / planNotified: 통보된 계획서가 있으면 plan 자동 완료
-  function flowProgress(done, planNotified) {
+  function flowProgress(done, planNotified, contractOn) {
     const d = { ...(done || {}) };
     if (planNotified && !d.plan) d.plan = planNotified;
+    if (contractOn && !d.contract) d.contract = contractOn;
     const left = FLOW_KEYS.filter(k => !d[k]);
     return { done: d, total: FLOW_KEYS.length, count: FLOW_KEYS.length - left.length, left };
   }
