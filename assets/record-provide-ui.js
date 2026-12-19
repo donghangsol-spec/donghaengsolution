@@ -16,7 +16,7 @@
 <div class="toolbar"><label class="muted" style="display:inline-flex;gap:5px;align-items:center"><input id="rpWarn" type="checkbox" style="width:auto;margin:0"> 경고 있는 분만</label><label class="muted">대장 기간 <input id="rpFrom" type="date" style="${inp}"> ~ <input id="rpTo" type="date" style="${inp}"></label><button id="rpLedger" class="btn secondary" type="button">제공대장 출력</button></div></div>
 <div id="rpSum" class="muted" style="margin-top:6px"></div><div class="notice rpNotice" hidden style="margin-top:8px"></div></div>
 <div class="card" style="margin-top:13px"><div class="tablewrap"><table><thead><tr><th>수급자</th><th>수기 작성 미제공</th><th>최근 제공</th><th>확인할 일</th><th></th></tr></thead><tbody id="rpRows"></tbody></table></div></div>
-<div id="rpPanel" hidden style="margin-top:13px"><div class="card"><div class="sectionTitle" id="rpTitle" style="font-size:16px"></div>
+<div id="rpPanel" hidden style="margin-top:13px"><div class="card"><div class="sectionTitle" id="rvpTitle" style="font-size:16px"></div>
 <div style="margin-top:10px"><b>① 수기로 작성한 날 기록</b> <span class="muted">RFID 미전송·미사용 등으로 요양보호사가 종이에 쓰고 서명해 낸 날</span>
 <div class="form" style="margin-top:6px"><label>서비스 날짜<input id="rpMDate" type="date"></label><label>사유<select id="rpMReason"></select></label><label>작성 요양보호사<select id="rpMCg"></select></label><label>메모(시간·특이사항)<input id="rpMNote" maxlength="200"></label></div>
 <button id="rpMAdd" class="btn secondary" type="button" style="margin-top:6px">수기 작성분 추가</button> <span id="rpMMsg" class="muted"></span>
@@ -68,7 +68,7 @@
   function renderPanel() {
     const r = st.recs.find(x => x.id === st.sel); if (!r) { $('#rpPanel').hidden = true; return; }
     const t = today(), ms = st.manuals.filter(m => m.recipient_id === r.id), ps = st.provides.filter(p => p.recipient_id === r.id);
-    $('#rpTitle').textContent = `${r.name} · 급여제공기록지 제공 관리`;
+    $('#rvpTitle').textContent = `${r.name} · 급여제공기록지 제공 관리`;
     $('#rpMList').innerHTML = ms.length ? ms.map(m => { const s = R.manualStatus(m, st.provides, t); return `<tr><td>${esc(m.record_date)}</td><td>${esc(m.data?.reason || '')}${m.data?.note ? `<div class="muted">${esc(m.data.note)}</div>` : ''}</td><td>${esc(empName(m.data?.caregiver_id))}</td><td>${s.done ? `${esc(s.on)}${s.late ? ' <b style="color:var(--warn)">(늦음)</b>' : ''}` : `<b style="color:var(--${s.left < 0 ? 'bad' : 'warn'})">기한 ${esc(s.due)}</b>`}</td><td><button type="button" class="btn secondary" data-del="${m.id}" style="padding:3px 8px">삭제</button></td></tr>`; }).join('') : '<tr><td colspan="5" class="muted">수기 작성분이 없습니다.</td></tr>';
     $('#rpPList').innerHTML = ps.length ? ps.map(p => { const d = p.data || {}; return `<tr><td>${esc(p.record_date)}</td><td>${esc(d.from)} ~ ${esc(d.to)}${d.kind ? `<div class="muted">${esc(d.kind)}</div>` : ''}</td><td>${esc(d.method)}</td><td>${esc(d.receiver)}</td><td>${R.isDirect(d.method) ? (d.signed ? '서명 받음' : '<b style="color:var(--warn)">서명 확인</b>') : esc(d.evidence || '')}</td><td><button type="button" class="btn secondary" data-del="${p.id}" style="padding:3px 8px">삭제</button></td></tr>`; }).join('') : '<tr><td colspan="6" class="muted">제공 기록이 없습니다.</td></tr>';
     $('#rpPanel').querySelectorAll('[data-del]').forEach(b => b.onclick = () => del(b.dataset.del));
