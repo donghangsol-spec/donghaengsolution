@@ -1,7 +1,7 @@
 // 재가 본인부담금 청구·수납 화면
 (function () {
   'use strict';
-  const C = window.DHHomecareCopay, TK = 'hc_copay', TS = 'hc_copay_setting';
+  const C = window.DHHomecareCopay, TK = 'hc_copay', TS = 'hc_copay_setting', TR = 'hc_copay_recon';
   const pad = x => String(x).padStart(2, '0');
   const today = () => { const d = new Date(); return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`; };
   const prevMonth = () => { const d = new Date(); d.setDate(1); d.setMonth(d.getMonth() - 1); return `${d.getFullYear()}-${pad(d.getMonth() + 1)}`; };
@@ -13,11 +13,13 @@
   $('#ccRoot').innerHTML = `<style>#hccopay .r{text-align:right}#hccopay .mini input,#hccopay .mini select{width:100%;padding:5px;border:1px solid #cbd5e1;border-radius:6px;font:inherit;font-size:13px}#hccopay textarea{width:100%;padding:7px;border:1px solid #cbd5e1;border-radius:7px;font:inherit}</style>
 <div class="card"><div class="toolbar"><div><div class="sectionTitle">본인부담금 (재가)</div><div class="muted">공단에 급여비용을 청구한 뒤 수급자별 본인부담금을 확인하고, 안내 문자 → 수납 → 미납 독촉까지 기록합니다. 본인부담금은 기관 마음대로 면제·감경하거나 직원에게 대신 내게 할 수 없습니다.</div></div>
 <div class="toolbar"><label class="muted">이용월 <input id="ccMonth" type="month" style="${inp}"></label><label class="muted" style="display:inline-flex;gap:5px;align-items:center"><input id="ccUnpaid" type="checkbox" style="width:auto;margin:0"> 미납만</label><button id="ccFill" class="btn secondary" type="button">일정으로 이 달 청구 만들기</button><button id="ccLedger" class="btn secondary" type="button">수납대장 출력</button><button id="ccILedger" class="btn secondary" type="button">명세서 발급대장</button></div></div>
-<div id="ccSum" class="muted" style="margin-top:6px"></div><div class="notice ccNotice" hidden style="margin-top:8px"></div></div>
+<div id="ccSum" class="muted" style="margin-top:6px"></div><div class="toolbar" style="justify-content:flex-start;flex-wrap:wrap;margin-top:6px"><label class="muted">이 달 이용분 통장 입금 합계(원) <input id="ccBank" type="number" min="0" style="${inp};width:140px"></label><button id="ccBankSave" class="btn secondary" type="button">수납대장과 대조</button><span id="ccBankMsg" class="muted"></span></div><div class="notice ccNotice" hidden style="margin-top:8px"></div></div>
 <div class="card" style="margin-top:13px"><details id="ccSetBox"><summary style="cursor:pointer"><b>안내 문자 설정</b> <span class="muted">(입금 계좌·납부 마감일)</span></summary>
 <div class="form" style="margin-top:8px"><label style="grid-column:1/-1">입금 계좌 (은행·계좌번호·예금주)<input id="ccAcc" maxlength="80" placeholder="예: ○○은행 000-0000-0000 (예금주 기관명)"></label><label>납부 마감일 (다음 달)<input id="ccDue" type="number" min="1" max="31" placeholder="25"></label><label style="grid-column:1/-1">문자 끝인사<input id="ccTail" maxlength="120" placeholder="예: 문의 000-0000-0000"></label></div>
 <button id="ccSetSave" class="btn secondary" type="button" style="margin-top:6px">설정 저장</button> <span id="ccSetMsg" class="muted"></span></details></div>
 <div class="card" style="margin-top:13px"><div class="tablewrap"><table><thead><tr><th>수급자</th><th>본인부담률</th><th class="r">이용일수</th><th class="r">본인부담금</th><th class="r">비급여</th><th class="r">받은 돈</th><th class="r">미납</th><th>상태</th><th>지난 미납</th><th></th></tr></thead><tbody id="ccRows"></tbody></table></div></div>
+<div class="card" style="margin-top:13px"><div class="toolbar"><div><div class="sectionTitle" style="font-size:16px">미납 현황 (누적)</div><div class="muted">1차 유선·문자 납부요청 → 2차 독촉장(내용증명) → 3차 지급명령(독촉절차) 순서로 진행하고 증빙을 보관합니다. 독촉하지 않으면 공단이 본인부담금 면제로 볼 수 있습니다.</div></div><div class="toolbar"><label class="muted">독촉장 납부기한 <input id="ccPayBy" type="date" style="${inp}"></label><button id="ccArrPrint" class="btn secondary" type="button">미납 현황표 출력</button></div></div>
+<div class="tablewrap" style="margin-top:6px"><table><thead><tr><th>수급자</th><th>미납 월·금액</th><th class="r">누적 미납</th><th>진행 단계</th><th>마지막 독촉</th><th>확인할 일</th><th></th></tr></thead><tbody id="ccArrRows"></tbody></table></div></div>
 <div class="card" id="ccForm" hidden style="margin-top:13px"><div class="toolbar"><div class="sectionTitle" id="ccTitle" style="font-size:16px"></div><div class="toolbar"><button id="ccSms" class="btn secondary" type="button">안내 문자 복사</button><label class="muted">납부확인서 <select id="ccYear" style="${inp}"></select></label><button id="ccReceipt" class="btn secondary" type="button">출력</button></div></div>
 <div class="form" style="margin-top:8px"><label>이용일수<input id="ccDays" type="number" min="0" max="31"></label><label>급여비용 총액(원)<input id="ccTotal" type="number" min="0"></label><label>본인부담금(원) <span class="muted" id="ccAuto"></span><input id="ccCopay" type="number" min="0"></label><label>비급여(식재료비 등, 원)<input id="ccNon" type="number" min="0"></label><label>납부 마감일<input id="ccDueOn" type="date"></label><label>안내 문자 보낸 날<input id="ccSent" type="date"></label></div>
 <div class="form" style="margin-top:6px">${C.NP.map(([k, l]) => `<label>${l}(원)<input type="number" min="0" data-np="${k}"></label>`).join('')}</div><div class="muted" style="font-size:13px">비급여를 항목별로 넣으면 비급여 칸이 합계로 바뀌고 명세서에 항목별로 나옵니다.</div>
@@ -26,7 +28,7 @@
 <label style="display:flex;gap:6px;align-items:center;margin-top:6px"><input id="ccISigned" type="checkbox" style="width:auto;margin:0"> 직접 전달하고 수령자 서명 받음</label>
 <button id="ccStmt" class="btn primary" type="button" style="margin-top:6px">명세서 발급·출력</button></div>
 <div style="margin-top:10px"><b>수납</b> <span class="muted">현금으로 받은 돈은 기관 통장에 넣고 기록하세요.</span><div class="tablewrap" style="margin-top:6px"><table class="mini"><thead><tr><th>입금날짜</th><th>입금자명</th><th>방법</th><th>입금액</th><th></th></tr></thead><tbody id="ccPays"></tbody></table></div><button id="ccPayAdd" class="btn secondary" type="button" style="margin-top:6px">수납 추가</button> <span id="ccBal" class="muted"></span></div>
-<div style="margin-top:10px"><b>미납 독촉 기록</b><div class="tablewrap" style="margin-top:6px"><table class="mini"><thead><tr><th style="width:22%">날짜</th><th>방법·내용 (증빙 보관)</th><th style="width:8%"></th></tr></thead><tbody id="ccRems"></tbody></table></div><button id="ccRemAdd" class="btn secondary" type="button" style="margin-top:6px">독촉 기록 추가</button></div>
+<div style="margin-top:10px"><b>미납 독촉 기록</b><div class="tablewrap" style="margin-top:6px"><table class="mini"><thead><tr><th style="width:20%">날짜</th><th style="width:28%">단계</th><th>방법·내용 (증빙 보관)</th><th style="width:8%"></th></tr></thead><tbody id="ccRems"></tbody></table></div><button id="ccRemAdd" class="btn secondary" type="button" style="margin-top:6px">독촉 기록 추가</button></div>
 <div class="toolbar" style="margin-top:10px;justify-content:flex-start;flex-wrap:wrap"><button id="ccSave" class="btn primary" type="button">저장</button><button id="ccDel" class="btn secondary" type="button" style="color:var(--bad)">삭제</button><button id="ccClose" class="btn secondary" type="button">닫기</button><span id="ccMsg" class="muted"></span></div><textarea id="ccSmsBox" rows="7" readonly hidden style="margin-top:8px"></textarea></div>`;
 
   async function load(force) {
@@ -37,7 +39,7 @@
     st.company = cid;
     const [r, b, s] = await Promise.all([
       sb.from('recipients').select('*').eq('company_id', cid).order('name'),
-      sb.from('resident_care_records').select('*').eq('company_id', cid).in('template_key', [TK, TS]).order('record_date', { ascending: false }).limit(10000),
+      sb.from('resident_care_records').select('*').eq('company_id', cid).in('template_key', [TK, TS, TR]).order('record_date', { ascending: false }).limit(10000),
       sb.from('care_schedules').select('recipient_id,service_date,status').eq('company_id', cid).gte('service_date', st.month + '-01').lt('service_date', C.dueOf(st.month, 1).slice(0, 7) + '-01').limit(20000)
     ]);
     if (my !== st.seq || cid !== companyId) return;
@@ -45,7 +47,7 @@
     if (err) { st.ready = false; n.hidden = false; n.innerHTML = missing(err) ? '<b>데이터베이스 준비가 필요합니다.</b> 요양원 5단계(간호·재활·프로그램) SQL이 적용되어 있어야 합니다.' : esc('불러오지 못했습니다: ' + err.message); return render(); }
     n.hidden = true;
     st.recs = (r.data || []).filter(x => x.care_setting !== '시설');
-    st.bills = (b.data || []).filter(x => x.template_key === TK); st.setting = (b.data || []).find(x => x.template_key === TS) || null;
+    st.bills = (b.data || []).filter(x => x.template_key === TK); st.setting = (b.data || []).find(x => x.template_key === TS) || null; st.recons = (b.data || []).filter(x => x.template_key === TR);
     st.scheds = s.error ? [] : (s.data || []); st.schedMonth = st.month; st.ready = true;
     render();
   }
@@ -53,6 +55,19 @@
   const billOf = rid => st.bills.find(b => b.recipient_id === rid && b.record_date === st.month + '-01');
   const setting = () => st.setting?.data || {};
 
+  function renderArrears() {
+    const t = today(), list = C.arrearsList(st.bills, st.recs, t);
+    $('#ccArrRows').innerHTML = list.length ? list.map(a => { const al = C.arrearsAlerts(a, t); return `<tr><td><b>${esc(a.name)}</b></td><td>${a.months.map(m => `${esc(m.month)} <span class="${m.overdue ? '' : 'muted'}">${C.won(m.unpaid)}원${m.overdue ? '' : ' (기한 전)'}</span>`).join('<br>')}</td><td class="r"><b>${C.won(a.total)}원</b></td><td>${a.stage ? esc(C.STAGES[a.stage - 1]) : '<span class="muted">없음</span>'}</td><td>${a.last ? `${esc(a.last.date)}<div class="muted">${esc(a.last.memo || '')}</div>` : '-'}</td><td>${al.map(x => `<b style="color:var(--${x.level === 'red' ? 'bad' : 'warn'})">${esc(x.text)}</b>`).join('<br>') || '<span class="muted">-</span>'}</td><td style="white-space:nowrap"><button type="button" class="btn secondary" data-dun="${a.rid}"${a.overdue ? '' : ' disabled'}>독촉장</button></td></tr>`; }).join('') : '<tr><td colspan="7" class="muted">미납이 없습니다.</td></tr>';
+    $('#ccArrRows').querySelectorAll('[data-dun]').forEach(b => b.onclick = () => {
+      const a = list.find(x => x.rid === b.dataset.dun), rec = st.recs.find(x => x.id === a.rid), payBy = $('#ccPayBy').value;
+      if (!payBy) return ($('#ccBankMsg').textContent = '미납 현황 위쪽에 독촉장 납부기한을 먼저 넣어 주세요.');
+      const od = { ...a, months: a.months.filter(m => m.overdue) }; od.total = od.months.reduce((x, m) => x + m.unpaid, 0);
+      popup(C.buildDunning({ rec, arrears: od, company: companies.find(c => c.id === companyId) || {}, on: today(), payBy, account: setting().account || '' }));
+    });
+    const rc = (st.recons || []).find(x => x.record_date === st.month + '-01'), r = C.reconcile(st.bills, st.month, rc?.data?.bank_total ?? '');
+    if (document.activeElement !== $('#ccBank')) $('#ccBank').value = rc?.data?.bank_total ?? '';
+    $('#ccBankMsg').innerHTML = `수납대장 입금 합계 ${C.won(r.paid)}원${r.bank == null ? '' : r.diff === 0 ? ' · <b style="color:var(--ok)">통장과 일치</b>' : ` · <b style="color:var(--bad)">통장과 ${C.won(Math.abs(r.diff))}원 ${r.diff > 0 ? '더 들어옴(수납 기록 누락?)' : '모자람(기록 확인)'}</b>`}${rc?.data?.checked_on ? ` · 확인일 ${esc(rc.data.checked_on)}` : ''}`;
+  }
   function render() {
     $('#ccMonth').value = st.month; $('#ccUnpaid').checked = st.onlyUnpaid;
     const sd = setting(); $('#ccAcc').value = sd.account || ''; $('#ccDue').value = sd.due_day || ''; $('#ccTail').value = sd.sms_tail || '';
@@ -68,13 +83,14 @@
 <td>${prev ? `<b style="color:var(--bad)">${C.won(prev)}원</b>` : ''}</td><td><button type="button" class="btn ${b ? 'secondary' : 'primary'}" data-rid="${r.id}">${b ? '열기' : '청구 입력'}</button></td></tr>`; }).join('') : `<tr><td colspan="10" class="muted">${st.onlyUnpaid ? '미납이 없습니다.' : '재가 수급자가 없습니다. [수급자] 메뉴에서 등록해 주세요.'}</td></tr>`;
     $('#ccRows').querySelectorAll('[data-rid]').forEach(b => b.onclick = () => openForm(b.dataset.rid));
     if (st.sel && !st.recs.some(r => r.id === st.sel)) { st.sel = null; $('#ccForm').hidden = true; }
+    renderArrears();
   }
 
   function payRows() {
     $('#ccPays').innerHTML = st.pays.map((p, i) => `<tr><td><input type="date" data-p="${i}" data-k="date" value="${esc(p.date || '')}"></td><td><input data-p="${i}" data-k="payer" maxlength="30" value="${esc(p.payer || '')}"></td><td><select data-p="${i}" data-k="method">${opts(C.METHODS, p.method)}</select></td><td><input type="number" min="0" data-p="${i}" data-k="amount" value="${esc(p.amount ?? '')}"></td><td><button type="button" class="btn secondary" data-pdel="${i}" style="padding:3px 8px">✕</button></td></tr>`).join('') || '<tr><td colspan="5" class="muted">수납 기록이 없습니다.</td></tr>';
-    $('#ccRems').innerHTML = st.rems.map((p, i) => `<tr><td><input type="date" data-r="${i}" data-k="date" value="${esc(p.date || '')}"></td><td><input data-r="${i}" data-k="memo" maxlength="200" value="${esc(p.memo || '')}" placeholder="예: 문자 재발송, 보호자 통화(다음 주 납부 약속)"></td><td><button type="button" class="btn secondary" data-rdel="${i}" style="padding:3px 8px">✕</button></td></tr>`).join('') || '<tr><td colspan="3" class="muted">독촉 기록이 없습니다.</td></tr>';
+    $('#ccRems').innerHTML = st.rems.map((p, i) => `<tr><td><input type="date" data-r="${i}" data-k="date" value="${esc(p.date || '')}"></td><td><select data-r="${i}" data-k="stage">${C.STAGES.map(x => `<option${x === (p.stage || C.STAGES[0]) ? ' selected' : ''}>${esc(x)}</option>`).join('')}</select></td><td><input data-r="${i}" data-k="memo" maxlength="200" value="${esc(p.memo || '')}" placeholder="예: 문자 재발송, 보호자 통화(다음 주 납부 약속), 등기번호"></td><td><button type="button" class="btn secondary" data-rdel="${i}" style="padding:3px 8px">✕</button></td></tr>`).join('') || '<tr><td colspan="4" class="muted">독촉 기록이 없습니다.</td></tr>';
     $('#ccPays').querySelectorAll('[data-p]').forEach(el => el.oninput = el.onchange = () => { st.pays[el.dataset.p][el.dataset.k] = el.dataset.k === 'amount' ? C.n(el.value) : el.value; bal(); });
-    $('#ccRems').querySelectorAll('[data-r]').forEach(el => el.oninput = () => { st.rems[el.dataset.r][el.dataset.k] = el.value; });
+    $('#ccRems').querySelectorAll('[data-r]').forEach(el => { el.oninput = el.onchange = () => { st.rems[el.dataset.r][el.dataset.k] = el.value; }; });
     $('#ccPays').querySelectorAll('[data-pdel]').forEach(b => b.onclick = () => { st.pays.splice(Number(b.dataset.pdel), 1); payRows(); });
     $('#ccRems').querySelectorAll('[data-rdel]').forEach(b => b.onclick = () => { st.rems.splice(Number(b.dataset.rdel), 1); payRows(); });
     bal();
@@ -100,7 +116,7 @@
   ['#ccCopay', '#ccNon'].forEach(id => { $(id).oninput = bal; });
   $('#ccForm').querySelectorAll('[data-np]').forEach(x => { x.oninput = () => { const t = C.npSum(collect().np); if (t) $('#ccNon').value = t; bal(); }; });
   $('#ccPayAdd').onclick = () => { const r = st.recs.find(x => x.id === st.sel), s = C.state(collect(), today()); st.pays.push({ date: today(), payer: r?.guardian_name || r?.name || '', method: '계좌이체', amount: s.unpaid || '' }); payRows(); };
-  $('#ccRemAdd').onclick = () => { st.rems.push({ date: today(), memo: '' }); payRows(); };
+  $('#ccRemAdd').onclick = () => { const s0 = Math.min(C.STAGES.length - 1, st.rems.length); st.rems.push({ date: today(), stage: C.STAGES[s0], memo: '' }); payRows(); };
   $('#ccClose').onclick = () => { $('#ccForm').hidden = true; st.sel = null; };
 
   async function save(extra) {
@@ -159,6 +175,13 @@
     if (error) return ($('#ccSum').innerHTML += ` · <b style="color:var(--bad)">${esc('만들지 못했습니다: ' + error.message)}</b>`);
     st.bills = [...(data || []), ...st.bills]; render();
     $('#ccSum').innerHTML += ` · <b>${data.length}명 청구를 만들었습니다. 공단 청구 결과의 금액을 [열기]에서 넣어 주세요.</b>`;
+  };
+  $('#ccArrPrint').onclick = () => popup(C.buildArrearsReport(C.arrearsList(st.bills, st.recs, today()), companies.find(c => c.id === companyId) || {}, today()));
+  $('#ccBankSave').onclick = async () => {
+    const v = $('#ccBank').value, cur = (st.recons || []).find(x => x.record_date === st.month + '-01'), data = { bank_total: v === '' ? '' : C.n(v), checked_on: today() };
+    const x = cur ? await sb.from('resident_care_records').update({ data }).eq('id', cur.id).eq('company_id', companyId).select('*') : await sb.from('resident_care_records').insert({ company_id: companyId, template_key: TR, record_date: st.month + '-01', data }).select('*');
+    if (x.error || !x.data?.length) return ($('#ccBankMsg').textContent = x.error ? '저장하지 못했습니다: ' + x.error.message : '저장 권한이 없습니다.');
+    st.recons = [x.data[0], ...(st.recons || []).filter(r => r.id !== x.data[0].id)]; renderArrears();
   };
   $('#ccSetSave').onclick = async () => {
     const data = { account: $('#ccAcc').value.trim(), due_day: C.n($('#ccDue').value) || '', sms_tail: $('#ccTail').value.trim() };

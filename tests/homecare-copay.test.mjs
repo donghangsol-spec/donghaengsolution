@@ -42,3 +42,15 @@ assert.ok(sh.includes('&lt;가상&gt;') && sh.includes('850,000') && sh.includes
 const il = C.buildIssueLedger([stb, { recipient_id: 'r', record_date: '2026-11-01', data: { copay: 1 } }], { r: { name: '가상' } }, '2026-11', { name: '기관' });
 assert.ok(il.includes('202611-01') && il.includes('미발급') && il.includes('180,000'));
 console.log('statement ok');
+// 미납관리
+const ab = (m, d) => ({ recipient_id: 'r', record_date: m + '-01', data: d });
+const al = JSON.parse(JSON.stringify(C.arrearsList([ab('2026-09', { copay: 30000, due: '2026-10-20', reminders: [{ date: '2026-10-25', stage: C.STAGES[0], memo: '문자' }] }), ab('2026-10', { copay: 40000, due: '2026-11-20' }), ab('2026-11', { copay: 50000, due: '2026-12-20', payments: [{ amount: 50000 }] }), ab('2026-12', { copay: 10000, due: '2027-01-20' })], [{ id: 'r', name: '가상' }], '2026-12-22')));
+assert.equal(al.length, 1); assert.equal(al[0].total, 80000); assert.equal(al[0].overdue, 70000); assert.equal(al[0].stage, 1); assert.deepEqual(al[0].silent, ['2026-10']);
+const aa = JSON.parse(JSON.stringify(C.arrearsAlerts(al[0], '2026-12-22'))).map(x => x.text);
+assert.ok(/2026-10 미납인데 독촉 기록이 없습니다/.test(aa[0]) && /2차 독촉장/.test(aa[1]));
+const dn = C.buildDunning({ rec: { name: '가상', guardian_name: '<보호>', guardian_relation: '딸' }, arrears: al[0], company: { name: '기관' }, on: '2026-12-22', payBy: '2027-01-05', account: '은행 1' });
+assert.ok(dn.includes('&lt;보호&gt;') && dn.includes('80,000원') && dn.includes('2027-01-05') && dn.includes('지급명령'));
+assert.ok(C.buildArrearsReport(al, { name: '기관' }, '2026-12-22').includes('1차 유선'));
+assert.deepEqual(JSON.parse(JSON.stringify(C.reconcile([ab('2026-11', { payments: [{ amount: 30000 }, { amount: 20000 }] }), ab('2026-10', { payments: [{ amount: 9 }] })], '2026-11', 45000))), { paid: 50000, bank: 45000, diff: -5000 });
+assert.equal(C.reconcile([], '2026-11', '').bank, null);
+console.log('arrears ok');
