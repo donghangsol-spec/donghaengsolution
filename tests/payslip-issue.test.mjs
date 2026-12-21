@@ -1,0 +1,16 @@
+import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+import { runInNewContext } from 'node:vm';
+const ctx = {};
+runInNewContext(readFileSync(new URL('../assets/payslip-issue.js', import.meta.url), 'utf8'), ctx);
+const P = ctx.DHPayslipIssue;
+const J = v => JSON.parse(JSON.stringify(v));
+const items = { a: { on: '2026-12-10', method: '이메일' }, b: { on: '2026-12-10', method: '이메일', bounced: true } };
+assert.deepEqual(J(P.status(['a', 'b', 'c'], items, '2026-12-10', '2026-12-22')), { issued: 1, missing: ['c'], bounced: ['b'] });
+assert.deepEqual(J(P.status(['c'], {}, '2026-12-25', '2026-12-22')).missing, [], '지급일 전');
+assert.match(P.validate({ on: '', method: '이메일' }), /날짜/);
+assert.match(P.validate({ on: '2026-12-10', method: '팩스' }), /방법/);
+assert.equal(P.validate({ on: '2026-12-10', method: '서면 직접 전달' }), null);
+const html = P.buildLedger({ month: '2026-12', payDate: '2026-12-10', employees: [{ id: 'a', name: '<김>' }, { id: 'b', name: '박' }, { id: 'c', name: '이' }], items, company: { name: '기관' } });
+assert.ok(html.includes('&lt;김&gt;') && html.includes('반송·미수신') && html.includes('미교부') && html.includes('제48조'));
+console.log('payslip-issue ok');
