@@ -37,6 +37,7 @@ jobs:
       - run: node tests/liability.test.mjs
       - run: node tests/record-provide.test.mjs
       - run: node tests/status-change.test.mjs
+      - run: node tests/staff-change.test.mjs
       - run: node tests/unique-ids.test.mjs
       - run: node tests/daycare-contract.test.mjs
       - run: node tests/payslip.test.mjs
