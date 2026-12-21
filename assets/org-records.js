@@ -19,7 +19,7 @@
   const EDU = [
     ['edu_new', '신규직원교육', 'event'], ['edu_guideline', '급여제공지침 교육', 'yearly'], ['edu_rules', '운영규정 교육', 'yearly'],
     ['edu_msd', '근골격계질환 예방교육', 'yearly'], ['edu_privacy', '개인정보보호 교육', 'yearly'], ['edu_abuse', '노인인권 및 학대예방 교육', 'yearly'],
-    ['edu_staff_rights', '직원인권 보호교육(폭언·폭행·성희롱 예방)', 'yearly'], ['edu_endoflife', '임종돌봄 교육', 'yearly'], ['edu_oral', '구강건강 교육', 'yearly'],
+    ['edu_staff_rights', '직원인권 보호교육(폭언·폭행·성희롱 예방)', 'yearly'], ['edu_grievance', '고충처리지침 교육', 'yearly'], ['edu_endoflife', '임종돌봄 교육', 'yearly'], ['edu_oral', '구강건강 교육', 'yearly'],
     ['edu_fire', '소방·재난 대응 교육', 'yearly'], ['edu_infection', '감염예방 교육', 'yearly'], ['edu_cctv', '영상정보 관리 교육', 'yearly'],
     ['edu_resident_rights', '입소자 대상 인권교육', 'yearly']
   ];

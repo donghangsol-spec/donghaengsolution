@@ -1,0 +1,17 @@
+import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+import { runInNewContext } from 'node:vm';
+const ctx = {};
+runInNewContext(readFileSync(new URL('../assets/staff-edu.js', import.meta.url), 'utf8'), ctx);
+const S = ctx.DHStaffEdu, J = v => JSON.parse(JSON.stringify(v));
+assert.equal(S.GUIDE.length, 12);
+const recs = ['edu_rules', 'edu_guideline', 'edu_staff_rights', 'edu_grievance'].map(k => ({ template_key: k, record_date: '2026-03-10', attendees: ['a'] }));
+let m = J(S.matrix([{ id: 'a', hire_date: '2020-01-01' }, { id: 'b', hire_date: '2020-01-01' }], recs, 2026, '2026-12-22'));
+assert.equal(m[0].issues.length, 0); assert.equal(m[0].cells.edu_rules, '2026-03-10');
+assert.equal(m[1].issues.length, 4); assert.equal(m[1].issues[0].level, 'amber');
+m = J(S.matrix([{ id: 'n', hire_date: '2026-05-01' }], [{ template_key: 'edu_rules', record_date: '2026-05-20', attendees: ['n'] }], 2026, '2026-12-22'));
+assert.match(m[0].issues[0].text, /7일 안\(2026-05-08까지\)/); assert.equal(m[0].issues[0].level, 'red');
+m = J(S.matrix([{ id: 'n', hire_date: '2026-05-01' }], [{ template_key: 'edu_rules', record_date: '2026-05-06', attendees: ['n'] }], 2026, '2026-12-22'));
+assert.ok(!m[0].issues.some(x => /신규/.test(x.text)));
+assert.ok(S.buildSheet('2026', S.matrix([{ id: 'a', name: '<김>' }], recs, 2026, '2026-12-22'), {}, { guide: { 0: true } }).includes('&lt;김&gt;'));
+console.log('staff-edu ok');
