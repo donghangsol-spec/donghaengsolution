@@ -118,5 +118,58 @@ ${copy === '기관 보관용' ? `<table style="margin-top:14px"><tr><th>발급 �
 <table><thead><tr><th>명세서 번호</th><th>수급자</th><th>수급자 부담액</th><th>발급일</th><th>방법</th><th>수령자</th><th>발송 증빙</th><th>서명</th><th>비고</th></tr></thead><tbody>${rows || '<tr><td colspan="9">기록이 없습니다.</td></tr>'}</tbody></table>
 <p style="font-size:9pt;margin-top:8px">※ 명세서는 2부 출력해 수급자(보호자)에게 1부, 기관에 1부 보관합니다. 본인부담금을 받으면 수납대장에 기록합니다.</p>`);
   }
-  root.DHHomecareCopay = { METHODS, n, won, dueOf, daysFromSchedules, copayOf, state, validate, arrears, smsText, buildLedger, buildReceipt, ISSUE_METHODS, NP, npSum, nextIssueNo, validateIssue, buildStatement, buildIssueLedger };
+  // ── 미납관리(1차 유선·문자 → 2차 독촉장 내용증명 → 3차 지급명령) ──
+  const STAGES = ['1차 유선·문자 납부요청', '2차 독촉장(내용증명) 발송', '3차 지급명령(독촉절차) 신청'];
+  const stageNo = r => { const i = STAGES.indexOf(r?.stage); return i < 0 ? 0 : i + 1; };
+  // 수급자별 누적 미납: 기한 지난 미납 달과 금액, 마지막 독촉, 진행 단계
+  function arrearsList(bills, recs, today) {
+    const byRec = {};
+    bills.forEach(b => {
+      const s = state(b, today); if (!s.unpaid) return;
+      const r = (byRec[b.recipient_id] = byRec[b.recipient_id] || { rid: b.recipient_id, months: [], total: 0, overdue: 0, reminders: [] });
+      r.months.push({ month: b.record_date.slice(0, 7), unpaid: s.unpaid, due: b.data?.due || '', overdue: s.overdue, reminded: (b.data?.reminders || []).length > 0 });
+      r.total += s.unpaid; if (s.overdue) r.overdue += s.unpaid;
+      (b.data?.reminders || []).forEach(x => r.reminders.push({ ...x, month: b.record_date.slice(0, 7) }));
+    });
+    return Object.values(byRec).filter(r => recs.some(x => x.id === r.rid)).map(r => {
+      r.months.sort((a, b) => a.month.localeCompare(b.month)); r.reminders.sort((a, b) => String(a.date).localeCompare(String(b.date)));
+      const last = r.reminders[r.reminders.length - 1] || null, stage = Math.max(0, ...r.reminders.map(stageNo));
+      const silent = r.months.filter(m => m.overdue && !m.reminded).map(m => m.month);
+      return { ...r, name: recs.find(x => x.id === r.rid).name, last, stage, silent };
+    }).sort((a, b) => b.overdue - a.overdue);
+  }
+  function arrearsAlerts(a, today) {
+    const out = [];
+    if (a.silent.length) out.push({ level: 'red', text: `${a.silent.join(', ')} 미납인데 독촉 기록이 없습니다 — 독촉하지 않으면 본인부담금 면제로 볼 수 있습니다` });
+    const n = a.months.filter(m => m.overdue).length;
+    if (n >= 2 && a.stage < 2) out.push({ level: 'amber', text: `${n}개월 미납 — 2차 독촉장(내용증명) 발송을 검토하세요` });
+    else if (n >= 3 && a.stage < 3) out.push({ level: 'brown', text: `${n}개월 미납 — 계약서의 해지 조건과 지급명령(독촉절차) 신청을 검토하세요` });
+    return out;
+  }
+  // 2차 독촉장(내용증명용)
+  function buildDunning(o) {
+    const { rec, arrears, company = {}, on, payBy, account = '' } = o;
+    const rows = arrears.months.map(m => `<tr><td>${esc(m.month)}</td><td>${esc(m.due)}</td><td class="r">${won(m.unpaid)}원</td></tr>`).join('');
+    const tried = arrears.reminders.map(x => `${esc(x.date)} ${esc(x.stage || '')} ${esc(x.memo || '')}`).join('<br>');
+    return page(`본인부담금 납부 독촉장 ${rec.name}`, `<style>@page{size:A4 portrait;margin:20mm}body{font-size:11pt;line-height:1.75}</style><h1>장기요양 본인부담금 납부 독촉장</h1>
+<table style="margin:12px 0"><tr><th style="width:20%">수신</th><td>${esc(rec.guardian_name || rec.name)} 님${rec.guardian_name ? ` (수급자 ${esc(rec.name)} 님의 ${esc(rec.guardian_relation || '보호자')})` : ''}</td></tr><tr><th>발신</th><td>${esc(company.name || '')}</td></tr><tr><th>제목</th><td>장기요양 본인부담금 미납액 납부 요청(독촉)</td></tr></table>
+<p>귀하께서 이용하신 장기요양급여의 본인부담금이 아래와 같이 납부되지 않았습니다. 노인장기요양보험법 제40조에 따른 본인부담금은 기관이 임의로 면제하거나 감경할 수 없으므로, 아래 기한까지 납부하여 주시기 바랍니다.</p>
+<table><thead><tr><th>이용월</th><th>원래 납부기한</th><th>미납액</th></tr></thead><tbody>${rows}</tbody><tfoot><tr><th colspan="2">합계</th><th class="r">${won(arrears.total)}원</th></tr></tfoot></table>
+<p><b>납부 기한: ${esc(payBy || '')}</b>${account ? `<br>입금 계좌: ${esc(account)}` : ''}</p>
+${tried ? `<p style="font-size:9.5pt">그동안의 납부 요청: <br>${tried}</p>` : ''}
+<p>기한까지 납부되지 않으면 이용계약서의 계약해지 조건에 따른 조치와 법원 지급명령(독촉절차) 신청 등 법적 절차를 진행할 수 있음을 알려드립니다. 이미 납부하셨다면 이 통지는 무시하셔도 됩니다.</p>
+<p style="text-align:right;margin-top:30px">${esc(on || '')}<br><br>${esc(company.name || '')} 대표 (인)</p>`);
+  }
+  function buildArrearsReport(list, company, today) {
+    const rows = list.map(a => `<tr><td>${esc(a.name)}</td><td>${a.months.map(m => `${esc(m.month)} ${won(m.unpaid)}`).join('<br>')}</td><td class="r">${won(a.total)}</td><td>${a.stage ? esc(STAGES[a.stage - 1]) : '<b>독촉 없음</b>'}</td><td>${a.last ? `${esc(a.last.date)} ${esc(a.last.memo || '')}` : ''}</td></tr>`).join('');
+    return page(`본인부담금 미납 현황 ${today}`, `<h1>본인부담금 미납 현황 (${esc(today)} 기준)</h1><p class="sub">${esc(company?.name || '')}</p><table><thead><tr><th>수급자</th><th>미납 월·금액</th><th>누적 미납</th><th>진행 단계</th><th>마지막 독촉</th></tr></thead><tbody>${rows || '<tr><td colspan="5">미납이 없습니다.</td></tr>'}</tbody><tfoot><tr><td colspan="2">합계</td><td class="r">${won(list.reduce((t, a) => t + a.total, 0))}</td><td colspan="2"></td></tr></tfoot></table>
+<p style="font-size:9pt;margin-top:8px">※ 기관이 독촉을 제대로 하지 않으면 공단이 본인부담금 면제행위로 볼 수 있습니다. 납부요청(문자·통화)·독촉장(내용증명) 증빙을 보관하세요.</p>`);
+  }
+  // 수납대장 합계와 통장 입금액 대조(현금은 통장에 넣은 뒤 대조)
+  function reconcile(bills, month, bankTotal) {
+    const paid = bills.filter(b => b.record_date.startsWith(month)).reduce((t, b) => t + (b.data?.payments || []).reduce((s, p) => s + n(p.amount), 0), 0);
+    const bank = bankTotal === '' || bankTotal == null ? null : n(bankTotal);
+    return { paid, bank, diff: bank == null ? null : bank - paid };
+  }
+  root.DHHomecareCopay = { STAGES, arrearsList, arrearsAlerts, buildDunning, buildArrearsReport, reconcile, METHODS, n, won, dueOf, daysFromSchedules, copayOf, state, validate, arrears, smsText, buildLedger, buildReceipt, ISSUE_METHODS, NP, npSum, nextIssueNo, validateIssue, buildStatement, buildIssueLedger };
 })(globalThis);
