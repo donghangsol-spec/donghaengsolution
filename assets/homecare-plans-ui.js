@@ -33,6 +33,7 @@
 <div class="form" style="margin-top:8px"><label>날짜<input id="hpTDate" type="date"></label><label>사유<select id="hpTReason"></select></label><label style="grid-column:1/-1">변경 내용<input id="hpTChange" maxlength="300" placeholder="예: 병원 동행으로 60분 → 120분"></label><label style="grid-column:1/-1">함께 적은 기록지<input id="hpTWhere" maxlength="100" placeholder="예: 급여제공기록지 특이사항"></label></div>
 <div class="toolbar" style="margin-top:6px;justify-content:flex-start;flex-wrap:wrap"><label style="display:inline-flex;gap:5px;align-items:center"><input id="hpTExpl" type="checkbox" style="width:auto;margin:0"> 수급자(보호자)에게 미리 설명함</label><label style="display:inline-flex;gap:5px;align-items:center"><input id="hpTLast" type="checkbox" style="width:auto;margin:0"> 앞으로도 계속될 변경임</label><button id="hpTAdd" class="btn primary" type="button">기록 추가</button><span id="hpTMsg" class="muted"></span></div>
 <div class="tablewrap" style="margin-top:8px"><table><thead><tr><th>날짜</th><th>사유</th><th>변경 내용</th><th>기록지</th><th>설명</th><th></th></tr></thead><tbody id="hpTList"></tbody></table></div></div>
+<div id="hpLcHost"></div>
 <div class="card" id="hpFlowCard" style="margin-top:13px"><div class="toolbar"><div><div class="sectionTitle" style="font-size:16px">신규 계약 → 급여청구 업무 흐름</div><div class="muted" id="hpFlowSum"></div></div><button id="hpFlowSave" class="btn primary" type="button">체크 저장</button></div><div id="hpFlow" style="margin-top:8px"></div><span id="hpFlowMsg" class="muted"></span></div>
 <div class="card" id="hpForm" hidden style="margin-top:13px"><div class="toolbar"><div class="sectionTitle" id="hpFormTitle" style="font-size:16px"></div><span id="hpLock"></span></div>
 <div class="form" style="margin-top:8px"><label>급여종류<select id="hpSvc"></select></label><label>작성일<input id="hpWritten" type="date"></label><label>급여제공 시작일<input id="hpStart" type="date"></label><label>적용기간 시작<input id="hpPs" type="date"></label><label>적용기간 끝<input id="hpPe" type="date"></label><label>반영한 이용계획서 발급일<input id="hpPlti" type="date"></label><label>작성자<select id="hpWriter"></select></label><label>총괄확인자<select id="hpConfirmer"></select></label></div>
@@ -50,12 +51,14 @@
     const cid = companyId, my = ++st.seq;
     if (st.company !== cid) { st.sel = null; st.plan = null; }
     st.company = cid;
+    const ltcReady = window.DHLtcCard?.ensure(true);
     const [r, p, f] = await Promise.all([
       sb.from('recipients').select('*').eq('company_id', cid).order('name'),
       sb.from('homecare_plans').select('*').eq('company_id', cid).order('written_on', { ascending: false }).limit(5000),
       sb.from('resident_care_records').select('*').eq('company_id', cid).in('template_key', ['hc_contract_flow', 'hc_daycare_contract', 'hc_plan_tempchg']).order('record_date', { ascending: false }).limit(5000)
     ]);
     st.flowOk = !f.error; st.flows = (f.data || []).filter(x => x.template_key === 'hc_contract_flow'); st.contracts = (f.data || []).filter(x => x.template_key === 'hc_daycare_contract'); st.temps = (f.data || []).filter(x => x.template_key === 'hc_plan_tempchg');
+    await ltcReady;
     if (my !== st.seq || cid !== companyId) return;
     const err = r.error || p.error, n = document.querySelector('.hpNotice');
     if (err) { st.ready = false; n.hidden = false; n.innerHTML = missing(err) ? '<b>데이터베이스 준비가 필요합니다.</b> 관리자가 Supabase SQL Editor(프로젝트 rcyqwyrzpqbqhyurwhpy)에서 <b>재가_급여제공계획서_DB적용.sql</b>을 한 번 실행하면 쓸 수 있습니다.' : esc('불러오지 못했습니다: ' + err.message); return render(); }
@@ -72,7 +75,7 @@
   const flowOf = rid => st.flows.find(x => x.recipient_id === rid);
   const contractOf = rid => st.contracts.find(x => x.recipient_id === rid);
   const notifiedOf = rid => st.plans.filter(p => p.recipient_id === rid && p.nhis_notified_on).map(p => p.nhis_notified_on).sort()[0] || null;
-  const alertsOf = r => { const a = H.alerts(r, st.plans, today(), fyStart()), f = flowOf(r.id); if (f) { const pr = H.flowProgress(f.data?.done, notifiedOf(r.id), contractOf(r.id)?.data?.contract_on); if (pr.left.length) a.push({ level: 'amber', text: `계약 업무 ${pr.left.length}개 남음` }); } a.push(...H.tempAlerts(r, st.temps, st.plans, today())); return a; };
+  const alertsOf = r => { const a = H.alerts(r, st.plans, today(), fyStart()), f = flowOf(r.id); if (f) { const pr = H.flowProgress(f.data?.done, notifiedOf(r.id), contractOf(r.id)?.data?.contract_on || window.DHLtcCard?.contractOn(r.id)); if (pr.left.length) a.push({ level: 'amber', text: `계약 업무 ${pr.left.length}개 남음` }); } a.push(...H.tempAlerts(r, st.temps, st.plans, today())); return a; };
   const chip = a => `<span class="chip ${a.level === 'brown' ? 'brown' : COLOR[a.level]}" style="margin:2px 4px 2px 0">${esc(a.text)}</span>`;
   function render() { $('#hpFy').value = String(fyStart()); renderList(); renderPanel(); }
   function renderList() {
@@ -122,7 +125,7 @@
   };
   function renderFlow(r) {
     if (!st.flowOk) { $('#hpFlow').innerHTML = '<div class="muted">요양원 5단계 DB(간호·재활·프로그램) 적용 후 사용할 수 있습니다.</div>'; $('#hpFlowSave').hidden = true; $('#hpFlowSum').textContent = ''; return; }
-    const f = flowOf(r.id), auto = notifiedOf(r.id), cOn = contractOf(r.id)?.data?.contract_on, pr = H.flowProgress(f?.data?.done, auto, cOn);
+    const f = flowOf(r.id), auto = notifiedOf(r.id), cOn = contractOf(r.id)?.data?.contract_on || window.DHLtcCard?.contractOn(r.id), pr = H.flowProgress(f?.data?.done, auto, cOn);
     $('#hpFlowSum').textContent = `${pr.count}/${pr.total} 완료${f ? '' : ' · 신규 계약 수급자는 체크하며 진행하세요'}`;
     $('#hpFlow').innerHTML = H.FLOW.map(sg => `<div style="margin-top:6px"><b>${esc(sg.stage)}</b>${sg.items.map(([k, l]) => { const d = pr.done[k], isAuto = ((k === 'plan' && auto) || (k === 'contract' && cOn)) && !(f?.data?.done || {})[k]; return `<label style="display:flex;gap:8px;align-items:flex-start;padding:4px 0;border-bottom:1px dashed var(--line)"><input type="checkbox" data-k="${k}"${d ? ' checked' : ''}${isAuto ? ' disabled' : ''} style="width:auto;margin:3px 0 0"><span style="flex:1">${esc(l)}</span><span class="muted" style="white-space:nowrap">${d ? esc(d) + (isAuto ? (k === 'plan' ? ' (계획서 통보)' : ' (이용계약서)') : '') : ''}</span></label>`; }).join('')}</div>`).join('');
     $('#hpFlowSave').hidden = false; $('#hpFlowMsg').textContent = '';
@@ -133,7 +136,8 @@
     const card = $('#hpDcCard');
     if (!st.flowOk || !DC) { card.hidden = true; return; }
     card.hidden = false;
-    if (!isDaycare(r)) { $('#hpDc').innerHTML = '<div class="muted">주야간보호 수급자에게 쓰는 계약서입니다. ([수급자] 메뉴에서 주 이용 서비스를 주야간보호로 정하거나, 주야간보호 급여제공계획서를 쓰면 나타납니다.) 방문요양 표준약관이 필요하시면 그 양식 PDF를 보내주세요.</div>'; $('#hpDcSave').hidden = $('#hpDcPrint').hidden = true; $('#hpDcSub').textContent = ''; return; }
+    window.DHLtcCard?.render('#hpLcHost', r, ['방문요양', '방문목욕', '방문간호', '단기보호'], { flowNote: true, onSaved: () => { renderList(); renderFlow(r); } });
+    if (!isDaycare(r)) { card.hidden = true; return; }
     $('#hpDcSave').hidden = $('#hpDcPrint').hidden = false;
     const saved = contractOf(r.id), c = { ...DC.defaults(r, null, today()), ...lastFacilityInfo(), ...(saved?.data || {}) };
     $('#hpDcSub').textContent = saved ? `저장된 계약 · 계약일 ${saved.data.contract_on}` : '아직 저장된 계약서가 없습니다. 내용을 확인하고 [저장]한 뒤 출력하세요.';
