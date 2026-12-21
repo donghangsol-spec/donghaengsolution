@@ -29,3 +29,16 @@ assert.ok(led.includes('&lt;x&gt;') && led.includes('현금 20,000원') && led.i
 const rc = C.buildReceipt({ id: 'r', name: '가상' }, [b('2026-11', { copay: 50000, nonpay: 9000, payments: [{ date: '2026-12-01', amount: 59000 }] }), b('2026-12', { copay: 70000, payments: [{ date: '2026-12-20', amount: 30000 }] }), b('2025-12', { copay: 1 })], 2026, { name: '기관' }, '2027-01-10');
 assert.ok(rc.includes('80,000') && !rc.includes('59,000') && rc.includes('2026-12-20'));
 console.log('homecare-copay ok');
+// 급여비용명세서
+assert.equal(C.npSum({ meal: 1000, beauty: '2,000' }), 3000);
+assert.equal(C.nextIssueNo([], '2026-12'), '202612-01');
+assert.equal(C.nextIssueNo([{ data: { issue: { no: '202612-01' } } }, { data: { issue: { no: '202612-03' } } }, { data: { issue: { no: '202611-09' } } }], '2026-12'), '202612-04');
+assert.match(C.validateIssue({ on: '', method: '우편', to: 'x' }), /발급일/);
+assert.match(C.validateIssue({ on: '2026-12-21', method: '우편', to: '보호자' }), /증빙/);
+assert.equal(C.validateIssue({ on: '2026-12-21', method: '직접 전달', to: '보호자' }), null);
+const stb = { recipient_id: 'r', record_date: '2026-11-01', data: { claim_total: 1000000, copay: 150000, nonpay: 30000, np: { meal: 20000, beauty: 10000 }, payments: [{ amount: 50000 }], due: '2026-12-25', issue: { no: '202611-01', on: '2026-12-05', method: '직접 전달', to: '보호자' } } };
+const sh = C.buildStatement({ name: '<가상>', copay_rate: 15 }, stb, { name: '기관' }, { from: '2026-11-01', to: '2026-11-30' });
+assert.ok(sh.includes('&lt;가상&gt;') && sh.includes('850,000') && sh.includes('1,000,000') && sh.includes('이·미용비') && sh.includes('130,000') && sh.includes('수급자 보관용') && sh.includes('기관 보관용') && sh.includes('202611-01'));
+const il = C.buildIssueLedger([stb, { recipient_id: 'r', record_date: '2026-11-01', data: { copay: 1 } }], { r: { name: '가상' } }, '2026-11', { name: '기관' });
+assert.ok(il.includes('202611-01') && il.includes('미발급') && il.includes('180,000'));
+console.log('statement ok');
