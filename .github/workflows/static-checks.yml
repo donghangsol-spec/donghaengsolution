@@ -41,6 +41,7 @@ jobs:
       - run: node tests/unique-ids.test.mjs
       - run: node tests/manual.test.mjs
       - run: node tests/doc-collect.test.mjs
+      - run: node tests/leave.test.mjs
       - run: node tests/daycare-contract.test.mjs
       - run: node tests/payslip.test.mjs
       - run: node tests/withholding.test.mjs
