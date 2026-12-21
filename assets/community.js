@@ -145,6 +145,7 @@
     const msg = (error && error.message) || '';
     if (/[가-힣]/.test(msg)) return msg;
     if (/JWT|auth/i.test(msg)) return '로그인이 만료되었습니다. 다시 로그인해 주세요.';
+    if (/schema cache|does not exist|Could not find the (table|function)/i.test(msg)) return '게시판 준비 중입니다. 관리자가 데이터베이스 설정(게시판_DB적용.sql)을 마치면 바로 열립니다.';
     return '요청을 처리하지 못했습니다. 잠시 후 다시 시도해 주세요.';
   }
 

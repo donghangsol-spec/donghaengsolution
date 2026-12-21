@@ -70,6 +70,7 @@ assert.equal(notice.summary, undefined);
 // 서버 오류 메시지: 한글 메시지는 그대로, 나머지는 안내 문구
 assert.equal(c.friendlyError({ message: '댓글은 1~500자로 입력해 주세요.' }), '댓글은 1~500자로 입력해 주세요.');
 assert.match(c.friendlyError({ message: 'JWT expired' }), /로그인/);
+assert.match(c.friendlyError({ message: "Could not find the table 'public.community_posts' in the schema cache" }), /게시판 준비 중/);
 assert.match(c.friendlyError({ message: 'boom' }), /잠시 후/);
 
 // 페이지가 스크립트를 순서대로 불러오는지
