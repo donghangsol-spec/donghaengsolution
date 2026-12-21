@@ -1,0 +1,28 @@
+import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+import { runInNewContext } from 'node:vm';
+const ctx = {};
+runInNewContext(readFileSync(new URL('../assets/refresh-edu.js', import.meta.url), 'utf8'), ctx);
+const R = ctx.DHRefreshEdu, J = v => JSON.parse(JSON.stringify(v));
+assert.equal(R.target(2027, 1961).target, true); assert.equal(R.target(2026, 1961).target, false); assert.equal(R.target(2026, 1961).next, 2027);
+// 가이드 예시: 24년 합격 → 25·26년 면제, 27년 홀수 대상
+let t = J(R.target(2026, 1961, 2024)); assert.equal(t.exempt, true); assert.equal(t.next, 2027);
+assert.equal(R.target(2027, 1961, 2024).target, true);
+assert.equal(R.target(2027, 1961, 2024).exempt, false);
+const all = { ga: 1, na: 1, da: 1, ra: 1 };
+assert.equal(R.judge({ method: '대면 8시간', face_hours1: 4, face_hours2: 4, areas: all, cert: true }).ok, true);
+assert.match(R.judge({ method: '대면 8시간', face_hours1: 4, areas: all, cert: true }).issues[0], /8시간/);
+assert.match(R.judge({ method: '대면 8시간', face_hours1: 8, areas: { ga: 1 }, cert: true }).issues[0], /4개 필수영역/);
+assert.ok(R.judge({ method: '온라인 4시간 + 대면 4시간', online_on: '2026-05-01', face_on: '2026-05-10', face_hours1: 4, online_cert: true, areas: all, cert: true }).ok);
+assert.ok(R.judge({ method: '온라인 4시간 + 대면 4시간', online_on: '2026-05-01', face_hours1: 0, areas: all, cert: true }).issues.some(x => /불인정/.test(x)));
+assert.ok(R.judge({ method: '온라인 4시간 + 대면 4시간', online_on: '2026-06-01', face_on: '2026-05-10', face_hours1: 4, online_cert: true, areas: all, cert: true }).issues.some(x => /먼저/.test(x)));
+assert.match(R.validate({ emp_id: 'e', face_on: '2026-05-10', method: '온라인 4시간 + 대면 4시간', claim_amount: 95000 }), /47,500/);
+const emp = { id: 'e', birth_date: '1962-03-01', job_type: '요양보호사' };
+let s = J(R.status(emp, [], 2026, '2026-12-22', {})); assert.equal(s.issues[0].level, 'amber');
+s = J(R.status(emp, [], 2027, '2026-12-22', {})); assert.match(s.issues[0].text, /대상 아님/);
+const rec = { emp_id: 'e', face_on: '2026-05-10', method: '대면 8시간', face_hours1: 8, areas: all, cert: true };
+s = J(R.status(emp, [rec], 2026, '2026-12-22', {})); assert.equal(s.issues[0].level, 'brown'); assert.match(s.issues[0].text, /95,000/);
+s = J(R.status(emp, [{ ...rec, claim_on: '2026-07-01', claim_amount: 95000 }], 2026, '2026-12-22', {})); assert.equal(s.issues.length, 0);
+s = J(R.status({ id: 'x' }, [], 2026, '2026-12-22', {})); assert.equal(s.issues[0].level, 'brown');
+assert.ok(R.buildLedger('2026', [{ emp: { name: '<김>' }, s: R.status(emp, [rec], 2026, '2026-12-22', {}) }], {}).includes('&lt;김&gt;'));
+console.log('refresh-edu ok');
