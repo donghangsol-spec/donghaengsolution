@@ -3,6 +3,7 @@
   'use strict';
   // 손으로 확인하는 항목(사이트에 기록이 없는 종이 서류)
   const CHECKS = [
+    ['rfid_check', 'RFID 전송내역 확인(시작·종료 시간)'],
     ['care_rec', '급여제공기록지 회수'],
     ['manual', '수기 작성분 회수(제공일·제공시간 확인)'],
     ['status_paper', '상태변화기록지 회수(서명·내용 확인)'],
@@ -35,7 +36,7 @@
     if (!plan) miss.push('급여제공계획서');
     const svc = (svcDates || []).some(inM);
     // 그 달에 해당 서류가 생길 일이 없으면 회수 체크도 요구하지 않음
-    const need = { manual: manuals.length > 0, care_rec: svc, status_paper: svc || status.length > 0, visit_paper: visit.length > 0, filed: true };
+    const need = { rfid_check: svc, manual: manuals.length > 0, care_rec: svc, status_paper: svc || status.length > 0, visit_paper: visit.length > 0, filed: true };
     CHECKS.forEach(([k, label]) => { if (need[k] && !ck[k]) miss.push(label); });
     return { visit: visit.length, noVisit, statusWeeks: weeks.length, statusCovered: covered.length, manuals: manuals.length, provided, plan, check: ck, miss };
   }
