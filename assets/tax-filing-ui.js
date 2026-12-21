@@ -45,6 +45,7 @@
     n.hidden = true; st.ready = true; render();
   }
   window.renderTaxFiling = () => load(st.company !== companyId);
+  window.DHTaxData = () => ({ ready: st.ready, company: st.company, periods: st.periods, entries: st.entries, ...set() });
   const set = () => ({ lag: Number(st.setting?.data?.lag || 0), semi: !!st.setting?.data?.semi });
   function groups() {
     const s = set(), rows = st.periods.map(p => {
@@ -63,6 +64,7 @@
 <td>홈택스 ${ck(g.filing.hometax_on)} · 위택스 ${ck(g.filing.wetax_on)} · 납부 ${ck(g.filing.paid_on)}</td><td>${g.a.length ? g.a.map(x => `<b style="color:var(--${LV[x.level]})">${esc(x.text)}</b>`).join('<br>') : '<span class="muted">-</span>'}</td><td><button type="button" class="btn ${g.a.some(a => a.level !== 'brown') ? 'primary' : 'secondary'}" data-key="${esc(g.key)}">열기</button></td></tr>`).join('') : '<tr><td colspan="9" class="muted">자료가 없습니다.</td></tr>';
     $('#txRoot').querySelectorAll('[data-key]').forEach(b => b.onclick = () => open(b.dataset.key));
     if (st.sel) panel();
+    window.renderSimpleStmt?.();
   }
   function panel() {
     const g = groups().find(x => x.key === st.sel); if (!g) { q('panel').hidden = true; return; }
