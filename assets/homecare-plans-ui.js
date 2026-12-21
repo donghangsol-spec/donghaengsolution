@@ -41,7 +41,7 @@
 <div class="tablewrap" style="margin-top:6px"><table class="hpItems"><thead><tr><th style="width:15%">영역</th><th>세부목표</th><th>필요내용</th><th>세부제공내용</th><th style="width:9%">주기</th><th style="width:7%">횟수</th><th style="width:8%">시간(분)</th><th style="width:5%"></th></tr></thead><tbody id="hpItems"></tbody></table></div>
 <div class="toolbar" style="justify-content:flex-start;margin-top:6px"><button id="hpAdd" class="btn secondary" type="button">줄 추가</button><span id="hpTotal" class="muted"></span></div></div>
 <div id="hpOpinion" class="form" style="margin-top:10px"></div>
-<div class="form" style="margin-top:10px"><label>동의자<select id="hpCBy"></select></label><label>동의 방법<select id="hpCMethod"></select></label><label>동의일<input id="hpCOn" type="date"></label><label>동의 메모 (비대면은 유선안내 기록)<input id="hpCNote" maxlength="200"></label></div>
+<div class="form" style="margin-top:10px"><label>동의자<select id="hpCBy"></select></label><label>동의 방법<select id="hpCMethod"></select></label><label>동의일<input id="hpCOn" type="date"></label><label>동의 메모 (비대면은 유선안내 기록)<input id="hpCNote" maxlength="200" placeholder="비대면이면: 전문 발송일·방법, 유선 안내 기록"></label></div>
 <div class="toolbar" style="margin-top:10px;justify-content:flex-start;flex-wrap:wrap"><button id="hpSave" class="btn primary" type="button">저장</button><label class="muted" id="hpNotifyBox">통보일 <input id="hpNDate" type="date" style="padding:6px;border:1px solid #cbd5e1;border-radius:7px"> <button id="hpNotify" class="btn secondary" type="button">공단 통보 처리</button></label>
 <span id="hpRwBox"><select id="hpRwReason" style="padding:6px;border:1px solid #cbd5e1;border-radius:7px"></select> <button id="hpRewrite" class="btn secondary" type="button">재작성</button></span><button id="hpPrint" class="btn secondary" type="button">출력</button><button id="hpDel" class="btn secondary" type="button" style="color:var(--bad)">삭제</button><button id="hpClose" class="btn secondary" type="button">닫기</button><span id="hpMsg" class="muted"></span></div></div></div></div></div>`;
 
@@ -55,9 +55,9 @@
     const [r, p, f] = await Promise.all([
       sb.from('recipients').select('*').eq('company_id', cid).order('name'),
       sb.from('homecare_plans').select('*').eq('company_id', cid).order('written_on', { ascending: false }).limit(5000),
-      sb.from('resident_care_records').select('*').eq('company_id', cid).in('template_key', ['hc_contract_flow', 'hc_daycare_contract', 'hc_plan_tempchg']).order('record_date', { ascending: false }).limit(5000)
+      sb.from('resident_care_records').select('*').eq('company_id', cid).in('template_key', ['hc_contract_flow', 'hc_daycare_contract', 'hc_plan_tempchg', 'hc_needs_assess', 'hc_basic_assess', 'hc_case_meeting']).order('record_date', { ascending: false }).limit(5000)
     ]);
-    st.flowOk = !f.error; st.flows = (f.data || []).filter(x => x.template_key === 'hc_contract_flow'); st.contracts = (f.data || []).filter(x => x.template_key === 'hc_daycare_contract'); st.temps = (f.data || []).filter(x => x.template_key === 'hc_plan_tempchg');
+    st.flowOk = !f.error; st.flows = (f.data || []).filter(x => x.template_key === 'hc_contract_flow'); st.contracts = (f.data || []).filter(x => x.template_key === 'hc_daycare_contract'); st.temps = (f.data || []).filter(x => x.template_key === 'hc_plan_tempchg'); st.refs = (f.data || []).filter(x => ['hc_needs_assess', 'hc_basic_assess', 'hc_case_meeting'].includes(x.template_key));
     await ltcReady;
     if (my !== st.seq || cid !== companyId) return;
     const err = r.error || p.error, n = document.querySelector('.hpNotice');
@@ -75,7 +75,11 @@
   const flowOf = rid => st.flows.find(x => x.recipient_id === rid);
   const contractOf = rid => st.contracts.find(x => x.recipient_id === rid);
   const notifiedOf = rid => st.plans.filter(p => p.recipient_id === rid && p.nhis_notified_on).map(p => p.nhis_notified_on).sort()[0] || null;
-  const alertsOf = r => { const a = H.alerts(r, st.plans, today(), fyStart()), f = flowOf(r.id); if (f) { const pr = H.flowProgress(f.data?.done, notifiedOf(r.id), contractOf(r.id)?.data?.contract_on || window.DHLtcCard?.contractOn(r.id)); if (pr.left.length) a.push({ level: 'amber', text: `계약 업무 ${pr.left.length}개 남음` }); } a.push(...H.tempAlerts(r, st.temps, st.plans, today())); return a; };
+  const refsOf = rid => { const rs = st.refs || [], basic = {}; rs.filter(x => x.template_key === 'hc_basic_assess' && x.recipient_id === rid).forEach(x => { (basic[x.data?.kind] = basic[x.data?.kind] || []).push(x.record_date); });
+    const uses = k => rs.some(x => x.template_key === k);
+    return { needs: uses('hc_needs_assess') ? rs.filter(x => x.template_key === 'hc_needs_assess' && x.recipient_id === rid).map(x => x.record_date) : null, basic: uses('hc_basic_assess') ? basic : null,
+      cases: rs.filter(x => x.template_key === 'hc_case_meeting').flatMap(x => (x.data?.targets || []).filter(t => t.rid === rid).map(t => ({ meeting: x.record_date, reflect_on: t.reflect_on, how: t.reflect_how }))) }; };
+  const alertsOf = r => { const a = [...H.alerts(r, st.plans, today(), fyStart()), ...H.assessAlerts(H.latestOf(st.plans, r.id), refsOf(r.id))], f = flowOf(r.id); if (f) { const pr = H.flowProgress(f.data?.done, notifiedOf(r.id), contractOf(r.id)?.data?.contract_on || window.DHLtcCard?.contractOn(r.id)); if (pr.left.length) a.push({ level: 'amber', text: `계약 업무 ${pr.left.length}개 남음` }); } a.push(...H.tempAlerts(r, st.temps, st.plans, today())); return a; };
   const chip = a => `<span class="chip ${a.level === 'brown' ? 'brown' : COLOR[a.level]}" style="margin:2px 4px 2px 0">${esc(a.text)}</span>`;
   function render() { $('#hpFy').value = String(fyStart()); renderList(); renderPanel(); }
   function renderList() {

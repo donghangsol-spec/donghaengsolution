@@ -58,6 +58,11 @@
       if (!p.consent_by || !p.consent_method || !valid(p.consent_on)) return '공단 통보 전에 동의자·동의 방법·동의일을 넣어 주세요.';
       if (!p.confirmer_id) return '공단 통보 전에 총괄확인자를 골라 주세요.';
       if (valid(p.start_on) && p.consent_on > p.start_on) return '동의일이 급여제공 시작일보다 늦습니다. 시작일까지 동의·통보해야 합니다.';
+      if (/비대면/.test(p.consent_method) && !String(p.consent_note || '').trim()) return '비대면 동의는 계획서 전문을 보낸 날짜·방법과 유선 안내 기록을 동의 메모에 적어 주세요.';
+      if (p.service_type === '인지활동형 방문요양') {
+        if (!(p.items || []).some(i => /^인지활동지원/.test(i.area || ''))) return '인지활동형 방문요양은 인지활동지원(인지자극활동·일상생활 함께하기) 영역을 꼭 넣어야 합니다.';
+        if (!/함께/.test(JSON.stringify(p.opinion || {}))) return "인지활동형 방문요양은 종합의견에 '수급자와 함께하는 활동'임을 적어 주세요.";
+      }
     }
     return null;
   }
@@ -68,6 +73,21 @@
       lti_plan_issued_on: p.lti_plan_issued_on || null, items: JSON.parse(JSON.stringify(p.items || [])), opinion: JSON.parse(JSON.stringify(p.opinion || {})),
       consent_by: null, consent_method: null, consent_on: null, consent_note: null, confirmer_id: p.confirmer_id || null, writer_id: p.writer_id || null,
       nhis_notified_on: null, rewrite_reason: reason, replaces_id: p.id };
+  }
+
+  // 최근 욕구사정·위험도(낙상·욕창·인지)평가·사례관리 결과가 계획서에 반영됐는지
+  // refs: { needs:[날짜], basic:{낙상위험도:[날짜],...}, cases:[{meeting, reflect_on, how}] } — needs/basic이 null이면(기관이 그 기록을 아직 안 씀) 누락 경고 생략
+  function assessAlerts(plan, refs) {
+    const out = []; if (!plan || !valid(plan.written_on)) return out;
+    const w = plan.written_on, R = refs || {}, before = (ds, months) => (ds || []).some(d => d <= w && d >= addMonths(w, -months));
+    const after = ds => (ds || []).filter(d => d > w).sort().pop();
+    if (R.needs && !before(R.needs, 12)) out.push({ level: 'amber', text: '계획서 작성 전 1년 안 욕구사정 기록 없음' });
+    const miss = ['낙상위험도', '욕창위험도', '인지기능'].filter(k => !before(R.basic?.[k], 6));
+    if (R.basic && miss.length) out.push({ level: 'amber', text: `계획서 작성 전 6개월 안 평가 없음: ${miss.join('·')}` });
+    const late = [['욕구사정', after(R.needs)], ...['낙상위험도', '욕창위험도', '인지기능'].map(k => [k, after(R.basic?.[k])])].filter(x => x[1]);
+    if (late.length) out.push({ level: 'brown', text: `계획서 작성 뒤 새 평가(${late.map(x => `${x[0]} ${x[1]}`).join(', ')}) — 결과 반영 확인, 바뀌었으면 재작성` });
+    (R.cases || []).filter(c => c.how === '급여제공계획 변경' && c.meeting > w).forEach(c => out.push({ level: 'brown', text: `사례관리 회의(${c.meeting}) 결과 계획 변경으로 기록됨 — 변경된 계획서 작성·통보 필요` }));
+    return out;
   }
 
   const OPINION = [['function', '욕구사정 결과로 본 기능상태'], ['direction', '장기요양서비스 제공 방향'], ['lti_diff', '개인별장기요양이용계획서와 다르게 제공하는 사유'], ['share', '서비스 제공자·가족이 함께 알아야 할 내용·유의사항'], ['request', '수급자(보호자) 요구 서비스']];
@@ -139,5 +159,5 @@ ${p.rewrite_reason ? `<div style="font-size:9pt">재작성 사유: ${esc(p.rewri
     else if (recent.length >= 3) out.push({ level: 'brown', text: `최근 2개월 일시적 변경 ${recent.length}회 → 계속되면 계획서 변경 검토` });
     return out;
   }
-  root.DHHomecarePlans = { TEMP_REASONS, validateTemp, tempAlerts, FLOW, FLOW_KEYS, flowProgress, SERVICES, AREAS, CYCLES, CONSENT, REWRITE, OPINION, latestOf, fiscalYearOf, alerts, totals, validate, rewrite, buildPrint, addMonths };
+  root.DHHomecarePlans = { assessAlerts, TEMP_REASONS, validateTemp, tempAlerts, FLOW, FLOW_KEYS, flowProgress, SERVICES, AREAS, CYCLES, CONSENT, REWRITE, OPINION, latestOf, fiscalYearOf, alerts, totals, validate, rewrite, buildPrint, addMonths };
 })(typeof globalThis !== 'undefined' ? globalThis : this);

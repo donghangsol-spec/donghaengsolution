@@ -53,3 +53,25 @@ assert.deepEqual(H.tempAlerts(R, [tc('2026-11-01'), tc('2026-12-01')], tp, '2026
 assert.match(H.tempAlerts(R, [tc('2026-11-01'), tc('2026-11-20'), tc('2026-12-01')], tp, '2026-12-18')[0].text, /3회/);
 assert.equal(H.tempAlerts(R, [tc('2026-12-01', { lasting: true })], tp, '2026-12-18')[0].level, 'red');
 assert.equal(H.tempAlerts(R, [tc('2026-12-01', { lasting: true })], [{ recipient_id: 'r1', written_on: '2026-12-05' }], '2026-12-18').length, 0, '재작성 후 해소');
+
+// 평가 결과 반영·통보 요건(2026 가이드)
+{
+  const P = { written_on: '2026-06-10' };
+  const all = { needs: ['2026-06-01'], basic: { 낙상위험도: ['2026-06-01'], 욕창위험도: ['2026-06-10'], 인지기능: ['2026-05-01'] } };
+  assert.equal(H.assessAlerts(P, all).length, 0, '같은 날 평가도 인정');
+  assert.match(H.assessAlerts(P, { ...all, needs: [] })[0].text, /욕구사정 기록 없음/);
+  assert.match(H.assessAlerts(P, { ...all, basic: { ...all.basic, 인지기능: ['2025-11-01'] } })[0].text, /인지기능/);
+  assert.match(H.assessAlerts(P, { ...all, needs: ['2026-06-01', '2026-09-01'] })[0].text, /작성 뒤 새 평가\(욕구사정 2026-09-01\)/);
+  assert.match(H.assessAlerts(P, { ...all, cases: [{ meeting: '2026-07-01', how: '급여제공계획 변경' }] })[0].text, /사례관리/);
+  assert.equal(H.assessAlerts(P, { ...all, cases: [{ meeting: '2026-07-01', how: '지역사회자원 연계' }] }).length, 0);
+  const base = { written_on: '2026-06-10', start_on: '2026-06-15', items: [{ area: '신체활동지원', detail: 'x', cycle: '주', count: 3, minutes: 60 }], consent_by: '보호자', consent_method: '비대면(SNS·문자)', consent_on: '2026-06-12', confirmer_id: 'e' };
+  assert.match(H.validate(base, true), /유선 안내/);
+  assert.equal(H.validate({ ...base, consent_note: '6/11 문자로 전문 발송, 6/12 전화 안내' }, true), null);
+  const cog = { ...base, consent_method: '대면 확인서명', service_type: '인지활동형 방문요양' };
+  assert.match(H.validate(cog, true), /인지활동지원/);
+  assert.match(H.validate({ ...cog, items: [{ area: '인지활동지원(인지자극활동)', detail: 'x', cycle: '주', count: 3, minutes: 60 }] }, true), /함께하는 활동/);
+  assert.equal(H.validate({ ...cog, items: [{ area: '인지활동지원(인지자극활동)', detail: 'x', cycle: '주', count: 3, minutes: 60 }], opinion: { direction: '수급자와 함께하는 활동으로 제공' } }, true), null);
+}
+console.log('homecare-plans 평가반영 ok');
+assert.equal(H.assessAlerts({ written_on: '2026-06-10' }, { needs: null, basic: null }).length, 0, '기록 기능을 안 쓰면 누락 경고 생략');
+console.log('homecare-plans null refs ok');
