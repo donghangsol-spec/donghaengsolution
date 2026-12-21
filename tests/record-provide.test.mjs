@@ -32,3 +32,6 @@ assert.deepEqual(J(R.serviceMonths([{ recipient_id: 'r', service_date: '2026-11-
 const html = R.buildLedger([prov('2026-12-16', '2026-12-08', '2026-12-14'), { recipient_id: 'r', record_date: '2026-12-02', data: { from: '2026-12-01', to: '2026-12-01', method: '직접 전달(수급자)', receiver: '<b>', signed: true } }], { r: { name: '가상' } }, '2026-12-01', '2026-12-31', { name: '기관' });
 assert.ok(html.includes('2026-11-30 주') && html.includes('2026-12-14 주') && html.includes('&lt;b&gt;') && html.includes('서명 받음') && html.includes('해당 없음'));
 console.log('record-provide ok');
+assert.deepEqual(t(R.alerts(rec, [], [], { r: ['2026-11'] }, '2026-12-18', ['r'])), [], '앱 등록 수급자는 월 제공 생략');
+assert.deepEqual(J(R.bulkTargets([{ id: 'r' }, { id: 'a' }, { id: 'p' }, { id: 'n' }], [prov('2026-12-02', '2026-11-01', '2026-11-30')].map(x => ({ ...x, recipient_id: 'p' })), { r: ['2026-11'], a: ['2026-11'], p: ['2026-11'], n: ['2026-10'] }, '2026-11', ['a'])).map(x => x.id), ['r']);
+console.log('record-provide bulk ok');

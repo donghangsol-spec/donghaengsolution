@@ -34,7 +34,8 @@
     return { done: false, due, left: days(today, due) };
   }
   // 수급자 경고
-  function alerts(rec, manuals, provides, monthsWithService, today) {
+  // appIds: 스마트장기요양앱 통보대상자로 등록·설치한 수급자(RFID 월 제공 생략 가능)
+  function alerts(rec, manuals, provides, monthsWithService, today, appIds = []) {
     const out = [], mine = manuals.filter(m => m.recipient_id === rec.id);
     mine.forEach(m => {
       const s = manualStatus(m, provides, today);
@@ -43,7 +44,7 @@
       else if (s.late) out.push({ level: 'brown', text: `${m.record_date.slice(5)} 수기 기록지 늦게 제공(${s.on.slice(5)})` });
     });
     const cur = today.slice(0, 7);
-    (monthsWithService[rec.id] || []).forEach(ym => {
+    if (!appIds.includes(rec.id)) (monthsWithService[rec.id] || []).forEach(ym => {
       if (ym > cur) return;
       const ok = provides.some(p => p.recipient_id === rec.id && (p.data?.from || '') <= lastDay(ym) && (p.data?.to || '') >= ym + '-01');
       if (ok) return;
@@ -71,5 +72,9 @@
 <h1>급여제공기록지 제공대장</h1><p class="sub">${esc(company?.name || '')} · ${esc(from)} ~ ${esc(to)}</p>${body || '<p>제공 기록이 없습니다.</p>'}
 <p style="margin-top:10px;font-size:9pt">※ 직접 전달은 서명부로, 우편·이메일·사진·문자·SNS는 제공대장과 객관적 증빙자료(우편 영수증, 이메일·사진 전송내역 등)로 확인합니다.</p></body></html>`;
   }
-  root.DHRecordProvide = { REASONS, METHODS, isDirect, monthlyOk, validateManual, validateProvide, manualStatus, alerts, serviceMonths, weekStart, buildLedger, addDays, lastDay };
+  // 한 달 치 RFID 기록지를 한꺼번에 제공 기록할 대상: 그 달 서비스가 있고, 앱 등록이 아니고, 그 달 제공 기록이 없는 수급자
+  function bulkTargets(recs, provides, monthsWithService, month, appIds = []) {
+    return recs.filter(r => (monthsWithService[r.id] || []).includes(month) && !appIds.includes(r.id) && !provides.some(p => p.recipient_id === r.id && (p.data?.from || '') <= lastDay(month) && (p.data?.to || '') >= month + '-01'));
+  }
+  root.DHRecordProvide = { bulkTargets, REASONS, METHODS, isDirect, monthlyOk, validateManual, validateProvide, manualStatus, alerts, serviceMonths, weekStart, buildLedger, addDays, lastDay };
 })(globalThis);
