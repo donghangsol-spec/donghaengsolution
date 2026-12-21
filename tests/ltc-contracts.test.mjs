@@ -1,0 +1,37 @@
+import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+import { runInNewContext } from 'node:vm';
+const ctx = {};
+runInNewContext(readFileSync(new URL('../assets/ltc-contracts.js', import.meta.url), 'utf8'), ctx);
+const L = ctx.DHLtcContracts;
+const rec = { name: '<가상>', care_grade: '3등급', recognition_no: 'L0000', copay_rate: 15, guardian_name: '보호', guardian_relation: '딸', contract_start: '2026-12-01', recognition_end: '2027-11-30' };
+assert.equal(L.copayType(9), '40%감경대상자'); assert.equal(L.copayType(12), '40%감경대상자');
+for (const t of L.TYPES) {
+  const c = { ...L.defaults(t, rec, '2026-12-21'), ceo: '대표' };
+  assert.equal(L.validate(c), null, t);
+  const arts = L.articles(c), nums = arts.map(a => Number(a.match(/제(\d+)조/)[1]));
+  assert.deepEqual(nums, nums.map((_, i) => i + 1), `${t} 조항 번호가 1부터 차례대로`);
+  const html = L.build({ contract: c, recipient: rec, company: { name: '기관' }, fees: L.blankFees(t), feeYear: '2026' });
+  assert.ok(html.includes('&lt;가상&gt;') && html.includes(`(${t})`) && html.includes('2027년 11월 30일') && html.includes('■ 일반'), t);
+  assert.ok(!html.includes('undefined') && !html.includes('NaN'), t + ' 빈 값');
+}
+assert.equal(L.articles(L.defaults('방문요양', rec, '2026-12-21')).length, 15);
+assert.equal(L.articles(L.defaults('방문목욕', rec, '2026-12-21')).length, 15);
+assert.equal(L.articles(L.defaults('방문간호', rec, '2026-12-21')).length, 15);
+assert.equal(L.articles(L.defaults('단기보호', rec, '2026-12-21')).length, 21);
+assert.equal(L.articles(L.defaults('시설급여', rec, '2026-12-21')).length, 19);
+assert.ok(L.articles(L.defaults('방문목욕', rec, '2026-12-21'))[4].includes('5. ‘갑’이 수치심') && L.articles(L.defaults('방문목욕', rec, '2026-12-21'))[4].includes('8. 기타 ‘갑’'));
+assert.ok(L.articles(L.defaults('단기보호', rec, '2026-12-21'))[19].includes('상한 음식'));
+assert.ok(L.articles(L.defaults('방문간호', rec, '2026-12-21')).join('').includes('약을 잘못 투약'));
+assert.match(L.validate({ ...L.defaults('방문요양', rec, '2026-12-21'), slot1_days: [] }), /이용시간\(1\)/);
+assert.match(L.validate({ ...L.defaults('방문목욕', rec, '2026-12-21'), bath_days: [] }), /목욕/);
+assert.match(L.validate({ ...L.defaults('시설급여', rec, '2026-12-21'), ceo: '900101-1234567' }), /주민등록번호/);
+const fees = L.blankFees('단기보호'); fees[0][1] = 70000;
+assert.ok(L.build({ contract: L.defaults('단기보호', rec, '2026-12-21'), recipient: rec, fees, feeYear: 2026 }).includes('70,000원'));
+const pf = L.buildPlanForm({ recipient: rec, month: '2027-02', service: '방문요양', days: [1, 3, 28], on: '2027-01-25' });
+assert.ok(pf.includes('2027년 2월') && (pf.match(/○/g) || []).length >= 3 && pf.includes('■ 방문요양'));
+assert.ok(!pf.includes('<td class="c">29</td>'), '2월 29일 없음');
+const ef = L.buildEndForm({ recipient: rec, kind: '안내', service: '주야간보호', reason: '기타', reasonEtc: '이사', endOn: '2027-01-31', on: '2027-01-20', company: { name: '기관' } });
+assert.ok(ef.includes('■ 안내') && ef.includes('■ 기타(이사)') && ef.includes('■ 주·야간보호'));
+assert.ok(L.buildPrivacyForm({ recipient: rec, on: '2026-12-21' }).includes('개인정보를 제공하고 활용하는 것에 동의'));
+console.log('ltc-contracts ok');

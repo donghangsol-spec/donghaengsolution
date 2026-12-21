@@ -156,6 +156,7 @@
     if (st.tab === 'assess') renderAssess(r, t);
     if (st.tab === 'plan') renderPlan(r, t);
     if (st.tab === 'event') renderEvents(r);
+    if (st.tab === 'contract') window.DHLtcCard?.render('#rsLcHost', r, ['시설급여']);
   }
 
   function renderInfo(r) {
