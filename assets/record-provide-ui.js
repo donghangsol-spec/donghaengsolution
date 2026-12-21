@@ -12,7 +12,7 @@
   const inp = 'padding:6px;border:1px solid #cbd5e1;border-radius:7px';
   const st = { seq: 0, company: null, ready: null, recs: [], manuals: [], provides: [], months: {}, setting: null, allMonths: {}, sel: null, onlyWarn: false, from: today().slice(0, 8) + '01', to: today() };
 
-  $('#rpRoot').innerHTML = `<div class="card"><div class="toolbar"><div><div class="sectionTitle">급여제공기록지 제공 (재가)</div><div class="muted">급여제공기록지는 수급자(보호자)에게 정기적으로 줘야 합니다. RFID(태그)로 기록한 것은 <b>월 1회 이상</b>, 수기로 작성한 날은 <b>작성일부터 7일 안(주 1회)</b>에 주고, 줄 때마다 제공대장에 일자·방법·수령자(수취인)를 적습니다. 누락하거나 시간을 틀리게 쓰면 환수 대상입니다.</div></div>
+  $('#recProvRoot').innerHTML = `<div class="card"><div class="toolbar"><div><div class="sectionTitle">급여제공기록지 제공 (재가)</div><div class="muted">급여제공기록지는 수급자(보호자)에게 정기적으로 줘야 합니다. RFID(태그)로 기록한 것은 <b>월 1회 이상</b>, 수기로 작성한 날은 <b>작성일부터 7일 안(주 1회)</b>에 주고, 줄 때마다 제공대장에 일자·방법·수령자(수취인)를 적습니다. 누락하거나 시간을 틀리게 쓰면 환수 대상입니다.</div></div>
 <div class="toolbar"><label class="muted" style="display:inline-flex;gap:5px;align-items:center"><input id="rpWarn" type="checkbox" style="width:auto;margin:0"> 경고 있는 분만</label><label class="muted">대장 기간 <input id="rpFrom" type="date" style="${inp}"> ~ <input id="rpTo" type="date" style="${inp}"></label><button id="rpLedger" class="btn secondary" type="button">제공대장 출력</button></div></div>
 <div id="rpSum" class="muted" style="margin-top:6px"></div><div class="notice rpNotice" hidden style="margin-top:8px"></div></div>
 <div class="card" style="margin-top:13px"><div class="tablewrap"><table><thead><tr><th>수급자</th><th>수기 작성 미제공</th><th>최근 제공</th><th>확인할 일</th><th></th></tr></thead><tbody id="rpRows"></tbody></table></div></div>
