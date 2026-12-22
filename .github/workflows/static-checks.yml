@@ -57,6 +57,7 @@ jobs:
       - run: node tests/refresh-edu.test.mjs
       - run: node tests/crime-check.test.mjs
       - run: node tests/staff-edu.test.mjs
+      - run: node tests/edu-notify.test.mjs
       - run: node tests/daycare-contract.test.mjs
       - run: node tests/payslip.test.mjs
       - run: node tests/withholding.test.mjs
