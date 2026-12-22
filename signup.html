@@ -30,7 +30,7 @@ a{color:var(--accent)}
 
   <div id="formView">
     <label>이메일<input id="email" type="email" autocomplete="email" placeholder="name@example.com"></label>
-    <label>비밀번호 (8자 이상)<input id="password" type="password" autocomplete="new-password" minlength="8" placeholder="비밀번호"></label>
+    <label>비밀번호<input id="password" type="password" autocomplete="new-password" minlength="8" placeholder="예: Dong2026!"><small style="display:block;color:#64748b;font-size:12px;margin-top:4px">8자 이상, 영문 대문자·소문자·숫자·특수문자(!@#$ 등)를 각각 1개 이상</small></label>
     <label>비밀번호 확인<input id="passwordConfirm" type="password" autocomplete="new-password" minlength="8" placeholder="비밀번호 확인"></label>
     <label>사업자등록번호<input id="brn" inputmode="numeric" placeholder="000-00-00000"></label>
     <label>사업장명 (희망)<input id="companyName" placeholder="예: 동행솔루션 요양센터"></label>
@@ -47,7 +47,7 @@ a{color:var(--accent)}
   </div>
 </div>
 
-<script src="/api/config.js"></script>
+<script src="/assets/password-rules.js"></script><script src="/api/config.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.116.0/dist/umd/supabase.min.js"></script>
 <script>
 const cfg=window.__DONGHAENG_CONFIG__||{};if(!cfg.supabaseUrl||!cfg.supabaseAnonKey)throw new Error('Supabase 공개 설정이 없습니다. Vercel 환경변수를 확인하세요.');
@@ -58,7 +58,7 @@ $('#submit').onclick=async()=>{
     brn=$('#brn').value.trim(),companyName=$('#companyName').value.trim(),phone=$('#phone').value.trim();
   const msg=$('#msg');
   if(!email){msg.textContent='이메일을 입력해 주세요.';return}
-  if(password.length<8){msg.textContent='비밀번호는 8자 이상 입력해 주세요.';return}
+  {const pe=DHPw.check(password);if(pe){msg.textContent=pe;return}}
   if(password!==passwordConfirm){msg.textContent='비밀번호가 서로 일치하지 않습니다.';return}
   if(!brn||brn.replace(/[^0-9]/g,'').length<10){msg.textContent='사업자등록번호를 정확히 입력해 주세요. (숫자 10자리)';return}
   $('#submit').disabled=true;msg.textContent='신청을 접수하는 중입니다...';
@@ -67,7 +67,7 @@ $('#submit').onclick=async()=>{
     options:{data:{business_registration_number:brn,company_name:companyName||null,phone:phone||null}}
   });
   $('#submit').disabled=false;
-  if(error){msg.textContent='신청 실패: '+error.message;return}
+  if(error){msg.textContent='신청 실패: '+DHPw.friendly(error.message);return}
   $('#formView').hidden=true;$('#doneView').hidden=false;
 };
 </script>

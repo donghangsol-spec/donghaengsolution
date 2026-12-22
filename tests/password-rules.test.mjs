@@ -1,0 +1,12 @@
+import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+import { runInNewContext } from 'node:vm';
+const ctx = {};
+runInNewContext(readFileSync(new URL('../assets/password-rules.js', import.meta.url), 'utf8'), ctx);
+const P = ctx.DHPw;
+assert.equal(P.check('Abcdef1!'), null);
+assert.match(P.check('abcdefgh1'), /영문 대문자, 특수문자/);
+assert.match(P.check('Ab1!'), /8자 이상/);
+assert.match(P.friendly('Password should contain at least one character of each: abc'), /너무 단순/);
+assert.equal(P.friendly('other'), 'other');
+console.log('password-rules ok');
