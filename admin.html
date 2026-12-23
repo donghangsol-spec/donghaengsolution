@@ -117,14 +117,14 @@ input.inline{padding:6px;border:1px solid var(--line);border-radius:6px}
         <label class="wide">첨부파일 (선택, 20MB까지)<input id="ntFile" type="file"><span id="ntFileNow" class="muted"></span></label>
         <label>게시 시작일<input id="ntStart" type="date"></label>
         <label>게시 종료일 (비우면 계속)<input id="ntEnd" type="date"></label>
-        <div class="full ntChecks"><label><input id="ntPopup" type="checkbox" checked> 팝업으로 띄우기</label><label><input id="ntPinned" type="checkbox"> 목록 맨 위 고정</label><label><input id="ntPublished" type="checkbox" checked> 게시하기 (끄면 임시저장)</label></div>
+        <div class="full ntChecks"><label><input id="ntPopup" type="checkbox" checked> 팝업으로 띄우기</label><label><input id="ntHome" type="checkbox"> 홈페이지에도 띄우기 (로그인 전 방문자에게도 보임)</label><label><input id="ntPinned" type="checkbox"> 목록 맨 위 고정</label><label><input id="ntPublished" type="checkbox" checked> 게시하기 (끄면 임시저장)</label></div>
       </div>
       <div class="actions" style="margin-top:10px"><button id="ntSave" class="btn primary">저장하기</button><button id="ntPreview" class="btn secondary">미리보기</button><button id="ntReset" class="btn secondary">새로 쓰기</button></div>
       <div id="ntMsg" class="muted" role="status" style="margin-top:8px"></div>
     </div>
     <div class="card">
       <div class="toolbar"><div class="sectionTitle" style="margin:0">올린 소식</div><button id="ntRefresh" class="btn secondary">새로고침</button></div>
-      <div class="tablewrap"><table class="table"><thead><tr><th>구분</th><th>제목</th><th>게시 기간</th><th>팝업</th><th>상태</th><th>관리</th></tr></thead><tbody id="ntBodyList"></tbody></table></div>
+      <div class="tablewrap"><table class="table"><thead><tr><th>구분</th><th>제목</th><th>게시 기간</th><th>팝업·홈페이지</th><th>상태</th><th>관리</th></tr></thead><tbody id="ntBodyList"></tbody></table></div>
     </div>
   </section>
 </div>
@@ -256,8 +256,8 @@ $('#searchCompanies').onclick=loadCompanies;
 // ---------- 공지·팝업·자료실 ----------
 let ntEditing=null,ntRows=[];
 const ntToday=()=>{const d=new Date();return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0')};
-function ntForm(){return{category:$('#ntCategory').value,title:$('#ntTitle').value.trim(),body:$('#ntBody').value,link_url:$('#ntLink').value.trim()||null,link_label:$('#ntLinkLabel').value.trim()||null,starts_on:$('#ntStart').value,ends_on:$('#ntEnd').value||null,is_popup:$('#ntPopup').checked,is_pinned:$('#ntPinned').checked,is_published:$('#ntPublished').checked}}
-function ntResetForm(){ntEditing=null;$('#ntFormTitle').textContent='새 소식 올리기';['#ntTitle','#ntBody','#ntLink','#ntLinkLabel','#ntEnd'].forEach(s=>$(s).value='');$('#ntCategory').value='공지';$('#ntStart').value=ntToday();$('#ntPopup').checked=true;$('#ntPinned').checked=false;$('#ntPublished').checked=true;$('#ntFile').value='';$('#ntFileNow').textContent='';$('#ntMsg').textContent=''}
+function ntForm(){return{category:$('#ntCategory').value,title:$('#ntTitle').value.trim(),body:$('#ntBody').value,link_url:$('#ntLink').value.trim()||null,link_label:$('#ntLinkLabel').value.trim()||null,starts_on:$('#ntStart').value,ends_on:$('#ntEnd').value||null,is_popup:$('#ntPopup').checked,show_on_home:$('#ntHome').checked,is_pinned:$('#ntPinned').checked,is_published:$('#ntPublished').checked}}
+function ntResetForm(){ntEditing=null;$('#ntFormTitle').textContent='새 소식 올리기';['#ntTitle','#ntBody','#ntLink','#ntLinkLabel','#ntEnd'].forEach(s=>$(s).value='');$('#ntCategory').value='공지';$('#ntStart').value=ntToday();$('#ntPopup').checked=true;$('#ntHome').checked=false;$('#ntPinned').checked=false;$('#ntPublished').checked=true;$('#ntFile').value='';$('#ntFileNow').textContent='';$('#ntMsg').textContent=''}
 async function loadAdminNotices(){
   const {data,error}=await sb.from('platform_notices').select('*').order('created_at',{ascending:false}).limit(200);
   if(error){$('#ntBodyList').innerHTML='<tr><td colspan="6">'+(/platform_notices|schema cache|does not exist/.test(error.message)?'아직 데이터베이스 준비가 안 됐습니다. 받은 SQL 파일(공지팝업_DB적용.sql)을 Supabase SQL Editor에서 실행해 주세요.':'조회 실패: '+esc(error.message))+'</td></tr>';return}
@@ -265,7 +265,7 @@ async function loadAdminNotices(){
   $('#ntBodyList').innerHTML=ntRows.map(n=>{const st=!n.is_published?'임시저장':n.starts_on>t?'예약':(n.ends_on&&n.ends_on<t)?'기간 끝남':'게시 중';
     return '<tr><td>'+esc(n.category)+'</td><td>'+(n.is_pinned?'📌 ':'')+esc(n.title)+(n.file_path?' 📎':'')+'</td><td>'+esc(n.starts_on)+' ~ '+esc(n.ends_on||'계속')+'</td><td>'+(n.is_popup?'예':'-')+'</td><td><span class="badge">'+st+'</span></td><td><div class="actions"><button class="btn secondary" onclick="ntEdit(\''+n.id+'\')">고치기</button><button class="btn secondary" onclick="ntToggle(\''+n.id+'\')">'+(n.is_published?'내리기':'게시')+'</button><button class="btn danger" onclick="ntDelete(\''+n.id+'\')">삭제</button></div></td></tr>'}).join('')||'<tr><td colspan="6">아직 올린 소식이 없습니다.</td></tr>';
 }
-function ntEdit(id){const n=ntRows.find(x=>x.id===id);if(!n)return;ntEditing=n;$('#ntFormTitle').textContent='소식 고치기';$('#ntCategory').value=n.category;$('#ntTitle').value=n.title;$('#ntBody').value=n.body||'';$('#ntLink').value=n.link_url||'';$('#ntLinkLabel').value=n.link_label||'';$('#ntStart').value=n.starts_on;$('#ntEnd').value=n.ends_on||'';$('#ntPopup').checked=n.is_popup;$('#ntPinned').checked=n.is_pinned;$('#ntPublished').checked=n.is_published;$('#ntFile').value='';$('#ntFileNow').textContent=n.file_name?'지금 첨부: '+n.file_name+' (새 파일을 고르면 바뀝니다)':'';window.scrollTo({top:0,behavior:'smooth'})}
+function ntEdit(id){const n=ntRows.find(x=>x.id===id);if(!n)return;ntEditing=n;$('#ntFormTitle').textContent='소식 고치기';$('#ntCategory').value=n.category;$('#ntTitle').value=n.title;$('#ntBody').value=n.body||'';$('#ntLink').value=n.link_url||'';$('#ntLinkLabel').value=n.link_label||'';$('#ntStart').value=n.starts_on;$('#ntEnd').value=n.ends_on||'';$('#ntPopup').checked=n.is_popup;$('#ntHome').checked=!!n.show_on_home;$('#ntPinned').checked=n.is_pinned;$('#ntPublished').checked=n.is_published;$('#ntFile').value='';$('#ntFileNow').textContent=n.file_name?'지금 첨부: '+n.file_name+' (새 파일을 고르면 바뀝니다)':'';window.scrollTo({top:0,behavior:'smooth'})}
 async function ntToggle(id){const n=ntRows.find(x=>x.id===id);if(!n)return;const {error}=await sb.from('platform_notices').update({is_published:!n.is_published,updated_at:new Date().toISOString()}).eq('id',id);if(error)return alert('변경 실패: '+error.message);loadAdminNotices()}
 async function ntDelete(id){const n=ntRows.find(x=>x.id===id);if(!n||!confirm('“'+n.title+'” 소식을 삭제할까요? 되돌릴 수 없습니다.'))return;if(n.file_path)await sb.storage.from('platform-notices').remove([n.file_path]);const {error}=await sb.from('platform_notices').delete().eq('id',id);if(error)return alert('삭제 실패: '+error.message);if(ntEditing&&ntEditing.id===id)ntResetForm();loadAdminNotices()}
 $('#ntReset').onclick=ntResetForm;$('#ntRefresh').onclick=loadAdminNotices;
