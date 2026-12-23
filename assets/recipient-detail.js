@@ -110,5 +110,29 @@
 <table><tr><th>기관명</th><td>${e(org)}</td><th>작성일</th><td>${e(c.date)}</td></tr><tr><th>수급자</th><td>${e(rec?.name)}</td><th>인정번호·등급</th><td>${e(rec?.recognition_no || '')} ${e(rec?.care_grade || '')}</td></tr><tr><th>적용 시작일</th><td colspan="3">${e(c.apply_on || '')}</td></tr><tr><th>변경 전</th><td colspan="3" style="height:70px">${e(c.before)}</td></tr><tr><th>변경 후</th><td colspan="3" style="height:70px">${e(c.after)}</td></tr><tr><th>변경 사유</th><td colspan="3" style="height:90px">${e(c.reason)}</td></tr><tr><th>수급자·보호자 의견</th><td colspan="3" style="height:50px">${e(c.opinion || '')}</td></tr></table>
 <div class="sig">위와 같이 급여 내용 변경에 대해 설명을 듣고 동의합니다.<br>수급자(보호자): ${e(c.consent_name || '')} (서명) ________________<br>작성자: ${e(c.writer || '')} (서명) ________________</div></body></html>`;
   }
-  root.DHRecipientDetail = { DOCS, DOC_METHODS, docStatus, assessGrid, validateChange, changeSheet, lastHalves, BILL, DISCHARGE_REASONS, HOLD_REASONS, PROFILE_KEYS, NEXT_STATUS, copayLabel, expiry, age, history, validateAction, dischargeTodo, buildCsv, cleanProfile, hasRrn };
+
+  // 입소(이용)사실확인서
+  function certKind(rec) { return rec?.care_setting === '시설' || ['단기보호'].includes(rec?.primary_service) ? '입소사실확인서' : '이용사실확인서'; }
+  function certPeriod(rec, profile) {
+    const start = rec?.admission_date || profile?.service_start_date || rec?.contract_start || '';
+    const end = rec?.status === '종료' ? (rec?.discharge_date || rec?.contract_end || '') : '';
+    return { start, end, text: start ? `${start} ~ ${end || (certKind(rec) === '입소사실확인서' ? '입소 중' : '이용 중')}` : '' };
+  }
+  function nextCertNo(list, year) { const nums = (list || []).map(x => String(x?.no || '')).filter(n => n.startsWith(year + '-')).map(n => Number(n.split('-')[1]) || 0); return `${year}-${String((nums.length ? Math.max(...nums) : 0) + 1).padStart(3, '0')}`; }
+  function validateCert(f, period) { const e = []; if (!f.date) e.push('발행일을 넣어 주세요.'); if (!period.start) e.push('이용(입소) 시작일이 없습니다. 급여개시일이나 계약 시작일을 먼저 적어 주세요.'); if (!String(f.purpose || '').trim()) e.push('사용 용도를 적어 주세요.'); return e; }
+  function certSheet(rec, period, f, co) {
+    const e = s => String(s ?? '').replace(/[&<>"']/g, ch => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[ch]));
+    const kind = certKind(rec), [y, m, d] = String(f.date || '').split('-');
+    const verb = kind === '입소사실확인서' ? '입소하고 있음(입소하였음)' : '장기요양급여를 이용하고 있음(이용하였음)';
+    return `<!doctype html><html lang="ko"><head><meta charset="utf-8"><title>${kind}</title><style>body{font-family:'Malgun Gothic',sans-serif;margin:0;font-size:15px}.page{width:170mm;margin:20mm auto;border:1px solid #333;padding:18mm 16mm;min-height:230mm;position:relative}h1{text-align:center;text-decoration:underline;letter-spacing:6px;margin:0 0 6px}.no{font-size:12px;color:#444;text-align:left;margin-bottom:28px}.row{margin:18px 0}.row b{display:inline-block;width:110px;letter-spacing:6px}.mid{text-align:center;line-height:2.2;margin:46px 0 30px}.iss{line-height:2.2;margin-top:24px}.iss b{display:inline-block;width:110px;letter-spacing:4px}.seal{display:inline-block;width:56px;height:56px;border:1px solid #999;border-radius:50%;color:#999;text-align:center;line-height:54px;margin-left:12px;vertical-align:middle;font-size:12px}@media print{button{display:none}.page{margin:0 auto;border:none}}</style></head><body><button onclick="print()" style="margin:10px">인쇄</button><div class="page"><div class="no">발급번호: ${e(f.no || '')}</div><h1>${kind}</h1>
+<div style="margin-top:40px"><div class="row"><b>성명</b>: ${e(rec?.name)}${rec?.birth_date ? ` (${e(rec.birth_date)})` : ''}</div><div class="row"><b>주소</b>: ${e(rec?.address || '')}</div><div class="row"><b>장기요양등급</b>: ${e(rec?.care_grade || '')}${rec?.recognition_no ? ` (인정번호 ${e(rec.recognition_no)})` : ''}</div><div class="row"><b>이용서비스</b>: ${e(rec?.care_setting === '시설' ? '시설급여' : rec?.primary_service || '')}</div><div class="row"><b>기간</b>: ${e(period.text)}</div><div class="row"><b>사용용도</b>: ${e(f.purpose)}</div><div class="row"><b>제출처</b>: ${e(f.submit_to || '')}</div></div>
+<div class="mid">위 기재사항이 사실과 다름없음을 증명합니다.<br>(위 사람이 아래 기관에서 ${verb}을 확인합니다.)<br><br>${y || ''}년 ${Number(m) || ''}월 ${Number(d) || ''}일</div>
+<div class="iss"><div><b>기관명</b>: ${e(co?.name || '')}</div>${co?.ltcNo ? `<div><b>기관기호</b>: ${e(co.ltcNo)}</div>` : ''}<div><b>주소</b>: ${e(co?.address || '')}</div>${co?.phone ? `<div><b>전화</b>: ${e(co.phone)}</div>` : ''}<div><b>대표자</b>: ${e(co?.representative || '')}<span class="seal">(직인)</span></div></div></div></body></html>`;
+  }
+  // 본인부담금 연간 요약 (state = DHHomecareCopay.state)
+  function copaySummary(bills, state, today) {
+    const rows = (bills || []).map(b => { const s = state(b, today); return { month: String(b.record_date || '').slice(0, 7), total: s.total, paid: s.paid, unpaid: s.unpaid, status: s.status }; }).sort((a, b) => b.month.localeCompare(a.month));
+    return { rows, total: rows.reduce((t, r) => t + r.total, 0), paid: rows.reduce((t, r) => t + r.paid, 0), unpaid: rows.reduce((t, r) => t + r.unpaid, 0) };
+  }
+  root.DHRecipientDetail = { certKind, certPeriod, nextCertNo, validateCert, certSheet, copaySummary, DOCS, DOC_METHODS, docStatus, assessGrid, validateChange, changeSheet, lastHalves, BILL, DISCHARGE_REASONS, HOLD_REASONS, PROFILE_KEYS, NEXT_STATUS, copayLabel, expiry, age, history, validateAction, dischargeTodo, buildCsv, cleanProfile, hasRrn };
 })(globalThis);
