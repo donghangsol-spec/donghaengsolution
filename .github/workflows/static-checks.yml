@@ -63,6 +63,7 @@ jobs:
       - run: node tests/waitlist.test.mjs
       - run: node tests/assess-board.test.mjs
       - run: node tests/consult-log.test.mjs
+      - run: node tests/today-brief.test.mjs
       - run: node tests/edu-notify.test.mjs
       - run: node tests/password-rules.test.mjs
       - run: node tests/inline-syntax.test.mjs
