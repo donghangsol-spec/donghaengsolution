@@ -1,11 +1,11 @@
 // 수급자 상세정보 카드 · 보류/퇴소/재개 처리 · 엑셀 내려받기 · 추가 필터
 (function () {
   'use strict';
-  const D = window.DHRecipientDetail, TP = 'rc_profile', TH = 'rc_status_hist';
+  const D = window.DHRecipientDetail, U = window.DHUsePlan, TP = 'rc_profile', TH = 'rc_status_hist', TU = 'rc_use_plan', TV = 'rc_vehicle_setting';
   if (!D || !document.getElementById('rcFormCard')) return;
   const pad = x => String(x).padStart(2, '0');
   const today = () => { const d = new Date(); return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`; };
-  const st = { key: '', profiles: {}, profileRows: {}, hist: [], ok: true, sel: null, action: null };
+  const st = { key: '', profiles: {}, profileRows: {}, hist: [], plans: {}, planRows: {}, vehicles: null, ok: true, sel: null, action: null };
   window.DHRcProfiles = st.profiles;
   const card = document.createElement('div'); card.className = 'card'; card.id = 'rcDetail'; card.hidden = true;
   document.getElementById('rcFormCard').after(card);
@@ -17,6 +17,17 @@
   const fCopay = mk('rcCopayF', '<option value="">전체 본인부담률</option>' + [0, 6, 9, 15, 20].map(v => `<option value="${v}">${v}%</option>`).join(''));
   const fGroup = mk('rcGroupF', '<option value="">전체 케어그룹</option>');
   const xb = document.createElement('button'); xb.type = 'button'; xb.className = 'btn secondary'; xb.textContent = '엑셀 내려받기'; tb.insertBefore(xb, document.getElementById('rcNew'));
+  const rb = document.createElement('button'); rb.type = 'button'; rb.className = 'btn secondary'; rb.textContent = '송영·식수 명단'; tb.insertBefore(rb, document.getElementById('rcNew'));
+  rb.onclick = async () => {
+    await loadProfiles(false);
+    const date = prompt('어느 날짜의 송영·식수 명단을 볼까요? (예: 2026-12-24)', today());
+    if (date === null) return; if (!/^\d{4}-\d{2}-\d{2}$/.test(date.trim())) return alert('날짜를 2026-12-24 처럼 입력해 주세요.');
+    const r = U.roster(window.careRecipients?.() || [], st.plans, date.trim());
+    if (!r.attend.length && !r.meals.some(m => m.names.length)) return alert(`${date} (${r.day})에 이용 계획이 있는 수급자가 없습니다.\n수급자 상세정보의 [서비스 이용 계획]을 먼저 적어 주세요.`);
+    const w = window.open('', '_blank'); if (!w) return alert('팝업이 막혀 있습니다. 브라우저 주소창 오른쪽에서 팝업을 허용해 주세요.');
+    const org = (typeof companies !== 'undefined' && companies.find?.(c => c.id === companyId)?.name) || '';
+    w.document.write(U.rosterHtml(r, org)); w.document.close();
+  };
   window.rcExtraFilter = r => (!fGender.value || r.gender === fGender.value) && (fCopay.value === '' || Number(r.copay_rate) === Number(fCopay.value)) && (!fGroup.value || (st.profiles[r.id]?.care_group || '') === fGroup.value);
   xb.onclick = () => {
     const list = window.rcLastList || window.careRecipients?.() || [];
@@ -27,11 +38,13 @@
   async function loadProfiles(force) {
     if (typeof sb === 'undefined' || !companyId) return;
     const k = companyId; if (!force && st.key === k) return; st.key = k;
-    const x = await sb.from('resident_care_records').select('*').eq('company_id', companyId).in('template_key', [TP, TH]).limit(10000);
+    const x = await sb.from('resident_care_records').select('*').eq('company_id', companyId).in('template_key', [TP, TH, TU, TV]).limit(10000);
     if (st.key !== k) return;
     st.ok = !x.error; Object.keys(st.profiles).forEach(i => delete st.profiles[i]); st.profileRows = {};
     (x.data || []).forEach(r => { if (r.template_key === TP && r.recipient_id) { st.profiles[r.recipient_id] = r.data || {}; st.profileRows[r.recipient_id] = r; } });
     st.hist = (x.data || []).filter(r => r.template_key === TH);
+    st.plans = {}; st.planRows = {}; st.vehicles = null;
+    (x.data || []).forEach(r => { if (r.template_key === TU && r.recipient_id) { st.plans[r.recipient_id] = U.clean(r.data); st.planRows[r.recipient_id] = r; } if (r.template_key === TV) st.vehicles = r; });
     const groups = [...new Set(Object.values(st.profiles).map(p => p.care_group).filter(Boolean))].sort(), cur = fGroup.value;
     fGroup.innerHTML = '<option value="">전체 케어그룹</option>' + groups.map(g => `<option>${esc(g)}</option>`).join(''); fGroup.value = groups.includes(cur) ? cur : '';
     window.careRenderRecipients?.(); if (st.sel) render();
@@ -57,14 +70,66 @@
       <tr><td>주보호자</td><td>${esc(r.guardian_name || '-')}</td><td>${esc(r.guardian_relation || '-')}</td><td>${esc(p.guardian_birth || '-')}</td><td>${esc(r.guardian_phone || '-')}</td><td>${[p.guardian_tel, p.guardian_email, p.guardian_address].filter(Boolean).map(esc).join(' · ') || '-'}</td></tr>
       <tr><td>보호자2</td><td>${esc(p.guardian2_name || '-')}</td><td>${esc(p.guardian2_relation || '-')}</td><td>${esc(p.guardian2_birth || '-')}</td><td>${esc(p.guardian2_phone || '-')}</td><td>-</td></tr></tbody></table></div>
       ${canEdit && st.ok ? '<button class="btn secondary" data-rd="pedit" style="margin-top:8px">추가 정보·보호자 수정</button>' : ''}<div data-rd="pform" hidden></div>
+      <div data-rd="plan" style="margin-top:14px"></div>
       <div style="margin-top:12px"><b>급여개시 · 보류 · 퇴소 이력</b><div class="tablewrap"><table><thead><tr><th>날짜</th><th>구분</th><th>사유</th><th>연계기록지</th><th>퇴소 정산</th><th>메모</th><th></th></tr></thead><tbody>${hist.map(h => `<tr><td>${esc(h.date)}</td><td><b>${esc(h.kind)}</b>${h.auto ? ' <span class="muted">(급여개시일·계약일 기준)</span>' : ''}</td><td>${esc(h.reason || '-')}</td><td>${h.kind === '퇴소' ? (h.linkage ? '제공함' : '-') : ''}</td><td>${h.kind === '퇴소' ? (h.settled ? '완료' : '<span class="chip warn">확인 필요</span>') : ''}</td><td>${esc(h.note || '')}</td><td>${h.id && canEdit ? `<button class="btn secondary" data-del="${h.id}">삭제</button>` : ''}</td></tr>`).join('') || '<tr><td colspan="7">이력이 없습니다. 급여개시일을 [추가 정보]에 적으면 첫 줄로 보입니다.</td></tr>'}</tbody></table></div></div>
       <div style="margin-top:12px"><b>이 수급자 관련 화면</b><div class="toolbar" style="justify-content:flex-start;margin-top:6px">${LINKS.map(([v, l]) => `<button class="btn secondary" data-go="${v}">${l}</button>`).join('')}</div><div class="muted" style="margin-top:4px">진단명·주민등록번호는 적지 않습니다.</div></div>`;
+    renderPlan(r, canEdit);
     q('close').onclick = () => { st.sel = null; card.hidden = true; };
     if (q('edit')) q('edit').onclick = () => window.careEditRecipient(r.id);
     if (q('pedit')) q('pedit').onclick = () => openProfile(r, p);
     card.querySelectorAll('[data-act]').forEach(b => b.onclick = () => openAction(r, b.dataset.act));
     card.querySelectorAll('[data-go]').forEach(b => b.onclick = () => { if (b.dataset.go === 'schedule') return window.careOpenSchedule(r.id); document.querySelector(`.nav[data-view="${b.dataset.go}"]`)?.click(); });
     card.querySelectorAll('[data-del]').forEach(b => b.onclick = async () => { if (!confirm('이 이력 한 줄을 지울까요? 수급자 상태는 바뀌지 않습니다.')) return; const x = await sb.from('resident_care_records').delete().eq('id', b.dataset.del).eq('company_id', companyId).select('id'); if (x.error || !x.data?.length) return alert('삭제하지 못했습니다.'); await loadProfiles(true); render(); });
+  }
+
+  const vehicles = () => (st.vehicles?.data?.list || []).filter(Boolean);
+  const dayBtns = (days, on) => U.DAYS.map(d => `<span style="display:inline-block;width:24px;text-align:center;border-radius:5px;margin:1px;padding:2px 0;font-size:12px;font-weight:800;${(days || []).includes(d) ? 'background:#1d4ed8;color:#fff' : 'background:#f1f5f9;color:#94a3b8'}">${d}</span>`).join('');
+  function renderPlan(r, canEdit) {
+    const box = q('plan'), p = st.plans[r.id] || { rows: [], meals: {} }, wm = U.weeklyMinutes(p);
+    box.innerHTML = `<div class="toolbar"><div><b>서비스 이용 계획</b> <span class="muted">주야간보호·단기보호 등 기관 이용 요일과 송영(차량) 계획${wm ? ` · 주 ${Math.floor(wm / 60)}시간${wm % 60 ? ' ' + (wm % 60) + '분' : ''}` : ''}</span></div>${canEdit && st.ok ? '<div class="toolbar"><button class="btn secondary" data-pl="veh">차량 목록 관리</button><button class="btn secondary" data-pl="edit">이용 계획 수정</button></div>' : ''}</div>
+      <div class="tablewrap"><table><thead><tr><th rowspan="2">순번</th><th rowspan="2">요일</th><th colspan="3" style="text-align:center">시작</th><th colspan="3" style="text-align:center">종료</th></tr><tr><th>시간</th><th>차량</th><th>탑승장소</th><th>시간</th><th>차량</th><th>하차장소</th></tr></thead><tbody>${p.rows.map((x, i) => `<tr><td>${i + 1}</td><td style="white-space:nowrap">${dayBtns(x.days)}</td><td>${esc(x.start)}</td><td>${esc(x.start_vehicle)}</td><td>${esc(x.pickup || '-')}</td><td>${esc(x.end)}</td><td>${esc(x.end_vehicle)}</td><td>${esc(x.dropoff || '-')}</td></tr>`).join('') || '<tr><td colspan="8" class="muted">아직 이용 계획이 없습니다.</td></tr>'}</tbody></table></div>
+      <div style="margin-top:8px"><b>식사·간식 제공 계획</b></div><div class="tablewrap"><table><thead><tr><th colspan="2">구분</th>${U.DAYS.map(d => `<th style="text-align:center">${d}</th>`).join('')}</tr></thead><tbody>${U.MEALS.map(([k, g, l]) => `<tr><td>${g}</td><td>${l}</td>${U.DAYS.map(d => `<td style="text-align:center">${(p.meals[k] || []).includes(d) ? '○' : ''}</td>`).join('')}</tr>`).join('')}</tbody></table></div>
+      <div data-pl="form" hidden></div>`;
+    const b = box.querySelector('[data-pl="edit"]'); if (b) b.onclick = () => editPlan(r, p);
+    const v = box.querySelector('[data-pl="veh"]'); if (v) v.onclick = editVehicles;
+  }
+  async function editVehicles() {
+    const cur = vehicles().join(', ');
+    const s = prompt('송영 차량 이름을 쉼표(,)로 나눠 적어 주세요.\n예: 1호차(승합차), 2호차, 3호차(주말)', cur);
+    if (s === null) return;
+    const list = [...new Set(s.split(',').map(x => x.trim().slice(0, 30)).filter(x => x && x !== U.NO_CAR))].slice(0, 20);
+    const x = st.vehicles ? await sb.from('resident_care_records').update({ data: { list } }).eq('id', st.vehicles.id).eq('company_id', companyId).select('id')
+      : await sb.from('resident_care_records').insert({ company_id: companyId, template_key: TV, record_date: '2026-01-01', data: { list } }).select('id');
+    if (x.error || !x.data?.length) return alert('저장하지 못했습니다: ' + (x.error?.message || '권한을 확인해 주세요.'));
+    await loadProfiles(true); render();
+  }
+  function editPlan(r, p) {
+    const f = q('plan').querySelector('[data-pl="form"]'); f.hidden = false;
+    const vs = [U.NO_CAR].concat(vehicles());
+    const vsel = (cls, val) => `<select data-${cls}>${(val && !vs.includes(val) ? [val] : []).concat(vs).map(v => `<option ${v === val ? 'selected' : ''}>${esc(v)}</option>`).join('')}</select>`;
+    const rowHtml = x => `<tr data-row><td style="white-space:nowrap">${U.DAYS.map(d => `<label style="display:inline-flex;align-items:center;gap:2px;margin-right:4px"><input type="checkbox" data-d="${d}" style="width:auto;margin:0" ${(x.days || []).includes(d) ? 'checked' : ''}>${d}</label>`).join('')}</td><td><input type="time" data-s value="${esc(x.start || '')}"></td><td>${vsel('sv', x.start_vehicle || U.NO_CAR)}</td><td><input data-pu maxlength="60" value="${esc(x.pickup || '')}" placeholder="예: 강서교회 앞"></td><td><input type="time" data-e value="${esc(x.end || '')}"></td><td>${vsel('ev', x.end_vehicle || U.NO_CAR)}</td><td><input data-do maxlength="60" value="${esc(x.dropoff || '')}"></td><td><button class="btn secondary" data-rm>빼기</button></td></tr>`;
+    f.innerHTML = `<div class="notice" style="background:#f8fafc;border-color:#cbd5e1;color:#0f172a;margin-top:10px"><b>이용 계획 수정</b> <span class="muted">요일이 같은 시간·차량이면 한 줄에, 토요일처럼 다르면 줄을 나눠 적습니다. 차량 목록이 비어 있으면 [차량 목록 관리]에서 먼저 등록하세요.</span>
+      <div class="tablewrap" style="margin-top:6px"><table><thead><tr><th>요일</th><th>시작</th><th>차량</th><th>탑승장소</th><th>종료</th><th>차량</th><th>하차장소</th><th></th></tr></thead><tbody data-rows>${(p.rows.length ? p.rows : [{}]).map(rowHtml).join('')}</tbody></table></div>
+      <button class="btn secondary" data-add style="margin-top:6px">+ 줄 추가</button>
+      <div style="margin-top:10px"><b>식사·간식 제공 요일</b></div><div class="tablewrap"><table><thead><tr><th>구분</th>${U.DAYS.map(d => `<th>${d}</th>`).join('')}</tr></thead><tbody>${U.MEALS.map(([k, g, l]) => `<tr><td>${g}(${l})</td>${U.DAYS.map(d => `<td><input type="checkbox" data-m="${k}" data-md="${d}" style="width:auto;margin:0" ${(p.meals[k] || []).includes(d) ? 'checked' : ''}></td>`).join('')}</tr>`).join('')}</tbody></table></div>
+      <button class="btn secondary" data-sync style="margin-top:6px">이용 요일에 점심 맞추기</button>
+      <div class="toolbar" style="margin-top:8px;justify-content:flex-start"><button class="btn primary" data-save>저장</button><button class="btn secondary" data-cancel>취소</button><span class="muted" data-msg></span></div></div>`;
+    const tb = f.querySelector('[data-rows]');
+    const bindRm = () => tb.querySelectorAll('[data-rm]').forEach(b => b.onclick = () => b.closest('tr').remove());
+    bindRm(); f.querySelector('[data-add]').onclick = () => { tb.insertAdjacentHTML('beforeend', rowHtml({})); bindRm(); };
+    f.querySelector('[data-cancel]').onclick = () => { f.hidden = true; };
+    const read = () => ({ rows: [...tb.querySelectorAll('[data-row]')].map(tr => ({ days: [...tr.querySelectorAll('[data-d]:checked')].map(c => c.dataset.d), start: tr.querySelector('[data-s]').value, start_vehicle: tr.querySelector('[data-sv]').value, pickup: tr.querySelector('[data-pu]').value, end: tr.querySelector('[data-e]').value, end_vehicle: tr.querySelector('[data-ev]').value, dropoff: tr.querySelector('[data-do]').value })), meals: Object.fromEntries(U.MEALS.map(([k]) => [k, [...f.querySelectorAll(`[data-m="${k}"]:checked`)].map(c => c.dataset.md)])) });
+    f.querySelector('[data-sync]').onclick = () => { const days = new Set(read().rows.flatMap(x => x.days)); f.querySelectorAll('[data-m="lunch"]').forEach(c => { c.checked = days.has(c.dataset.md); }); };
+    f.querySelector('[data-save]').onclick = async () => {
+      const msg = f.querySelector('[data-msg]'), data = U.clean(read()), errs = U.validate(data);
+      if (D.hasRrn({ a: JSON.stringify(data) })) errs.push('주민등록번호로 보이는 값이 있습니다.');
+      if (errs.length) return (msg.textContent = errs.join(' '));
+      msg.textContent = '저장 중…'; const ex = st.planRows[r.id];
+      const x = ex ? await sb.from('resident_care_records').update({ data }).eq('id', ex.id).eq('company_id', companyId).select('id')
+        : await sb.from('resident_care_records').insert({ company_id: companyId, recipient_id: r.id, template_key: TU, record_date: today(), data }).select('id');
+      if (x.error || !x.data?.length) return (msg.textContent = '저장하지 못했습니다: ' + (x.error?.message || '권한을 확인해 주세요.'));
+      await loadProfiles(true); render();
+    };
   }
   function openProfile(r, p) {
     const f = q('pform'); f.hidden = false;
