@@ -39,3 +39,15 @@ console.log('same-day order ok');
   assert.ok(D.changeSheet({ date: T, before: '<a>', after: 'b', reason: 'c\nd' }, { name: '강' }, 'X').includes('&lt;a&gt;'));
   console.log('docs/grid/change ok');
 }
+{
+  assert.equal(D.certKind({ care_setting: '시설' }), '입소사실확인서'); assert.equal(D.certKind({ primary_service: '주야간보호' }), '이용사실확인서');
+  assert.equal(D.certPeriod({ status: '이용중', contract_start: '2024-05-01' }, { service_start_date: '2026-07-23' }).text, '2026-07-23 ~ 이용 중');
+  assert.equal(D.certPeriod({ status: '종료', care_setting: '시설', admission_date: '2025-01-01', discharge_date: '2026-03-01' }, {}).text, '2025-01-01 ~ 2026-03-01');
+  assert.equal(D.nextCertNo([{ no: '2026-002' }, { no: '2025-009' }], '2026'), '2026-003'); assert.equal(D.nextCertNo([], '2027'), '2027-001');
+  assert.equal(D.validateCert({ date: T, purpose: '' }, { start: '' }).length, 2);
+  const c = D.certSheet({ name: '<강>', birth_date: '1961-01-01' }, { text: '2026-07-23 ~ 이용 중' }, { date: '2026-12-23', purpose: '연말정산', no: '2026-001' }, { name: '기관', address: '주소' });
+  assert.ok(c.includes('&lt;강&gt;') && c.includes('이용사실확인서') && c.includes('2026년 12월 23일') && c.includes('연말정산'));
+  const sm = D.copaySummary([{ record_date: '2026-10-01', a: 1 }, { record_date: '2026-11-01', a: 2 }], b => ({ total: 100 * b.a, paid: b.a === 1 ? 100 : 0, unpaid: b.a === 1 ? 0 : 200, status: '' }), T);
+  assert.equal(sm.rows[0].month, '2026-11'); assert.equal(sm.unpaid, 200); assert.equal(sm.total, 300);
+  console.log('cert/copay ok');
+}
