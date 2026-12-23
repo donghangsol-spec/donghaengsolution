@@ -43,7 +43,8 @@
     showNotice('');
     if (state.company !== cid) { state.selected = null; state.pending = []; state.editingRecipient = null; hideRecipientForm(); }
     state.ready = true; state.company = cid; state.loadedYm = ym;
-    state.recipients = (r.data || []).filter(x => x.care_setting !== '시설'); // 요양원 입소자는 [입소자 관리카드]에서 관리 state.schedules = s.data || [];
+    state.recipients = (r.data || []).filter(x => x.care_setting !== '시설'); // 요양원 입소자는 [입소자 관리카드]에서 관리
+    state.schedules = s.data || [];
     if (state.selected && !state.recipients.some(x => x.id === state.selected)) state.selected = null;
     render();
   }
@@ -51,7 +52,9 @@
   window.renderCare = () => load(state.company !== companyId);
   ['recipients', 'workers', 'schedule'].forEach(v => document.querySelector(`.nav[data-view="${v}"]`)?.addEventListener('click', () => load(true)));
 
-  function render() { renderRecipients(); renderWorkers(); renderSchedule(); }
+  function render() { renderRecipients(); renderWorkers(); renderSchedule(); window.rcDetailRefresh?.(); }
+  window.careRecipients = () => state.recipients; window.careReload = () => load(true); window.careRenderRecipients = () => renderRecipients(); window.careEmpName = empName;
+  window.careCanEdit = () => canEditRecipient();
 
   // ---------------- 수급자 ----------------
   $('#rcStatus').innerHTML = sel(K.RECIPIENT_STATUS, '', '전체 상태');
@@ -117,7 +120,8 @@
     const body = $('#rcBody');
     if (state.ready !== true) { body.innerHTML = `<tr><td colspan="11">${state.ready === false ? '데이터베이스 준비 후 사용할 수 있습니다.' : '불러오는 중…'}</td></tr>`; return; }
     const q = $('#rcSearch').value.trim(), st = $('#rcStatus').value, gr = $('#rcGrade').value, t = today();
-    const list = state.recipients.filter(r => (!q || r.name.includes(q) || (r.recognition_no || '').includes(q)) && (!st || r.status === st) && (!gr || r.care_grade === gr));
+    const list = state.recipients.filter(r => (!q || r.name.includes(q) || (r.recognition_no || '').includes(q)) && (!st || r.status === st) && (!gr || r.care_grade === gr) && (window.rcExtraFilter ? window.rcExtraFilter(r) : true));
+    window.rcLastList = list;
     body.innerHTML = list.map(r => {
       const left = K.daysLeft(r.recognition_end, t), a = K.age(r.birth_date, t), m = monthStats(r.id);
       const period = r.recognition_start || r.recognition_end ? `${esc(r.recognition_start || '')} ~ ${esc(r.recognition_end || '')}` : '-';
@@ -125,7 +129,7 @@
       const acts = [`<button class="btn secondary" onclick="careOpenSchedule('${r.id}')">일정</button>`];
       if (canEditRecipient()) acts.push(`<button class="btn secondary" onclick="careEditRecipient('${r.id}')">수정</button>`);
       if (canDeleteRecipient()) acts.push(`<button class="btn secondary" style="color:#b91c1c" onclick="careDeleteRecipient('${r.id}')">삭제</button>`);
-      return `<tr><td><b>${esc(r.name)}</b>${r.guardian_name ? `<br><span class="muted">보호자 ${esc(r.guardian_name)}${r.guardian_relation ? '(' + esc(r.guardian_relation) + ')' : ''}</span>` : ''}</td><td>${a !== null ? a + '세' : '-'}${r.gender ? ' · ' + esc(r.gender) : ''}</td><td>${esc(r.care_grade || '-')}</td><td>${esc(r.recognition_no || '-')}</td><td>${period}${alert}</td><td>${r.copay_rate ?? '-'}${r.copay_rate !== null && r.copay_rate !== undefined ? '%' : ''}</td><td>${esc(r.primary_service || '-')}</td><td>${esc(empName(r.primary_caregiver_id) || '-')}</td><td><span class="badge">${esc(r.status)}</span></td><td>${m.count ? `${m.count}회 · ${K.hm(m.minutes)}${m.allConfirmed ? ' <span class="chip ok">확정</span>' : ''}` : '-'}</td><td style="white-space:nowrap">${acts.join(' ')}</td></tr>`;
+      return `<tr><td><a href="#" title="상세정보 보기" onclick="rcOpenDetail('${r.id}');return false"><b>${esc(r.name)}</b></a>${r.guardian_name ? `<br><span class="muted">보호자 ${esc(r.guardian_name)}${r.guardian_relation ? '(' + esc(r.guardian_relation) + ')' : ''}</span>` : ''}</td><td>${a !== null ? a + '세' : '-'}${r.gender ? ' · ' + esc(r.gender) : ''}</td><td>${esc(r.care_grade || '-')}</td><td>${esc(r.recognition_no || '-')}</td><td>${period}${alert}</td><td>${r.copay_rate ?? '-'}${r.copay_rate !== null && r.copay_rate !== undefined ? '%' : ''}</td><td>${esc(r.primary_service || '-')}</td><td>${esc(empName(r.primary_caregiver_id) || '-')}</td><td><span class="badge">${esc(r.status)}</span></td><td>${m.count ? `${m.count}회 · ${K.hm(m.minutes)}${m.allConfirmed ? ' <span class="chip ok">확정</span>' : ''}` : '-'}</td><td style="white-space:nowrap">${acts.join(' ')}</td></tr>`;
     }).join('') || `<tr><td colspan="11">${state.recipients.length ? '조건에 맞는 수급자가 없습니다.' : '등록된 수급자가 없습니다. [수급자 등록]을 눌러 시작하세요.'}</td></tr>`;
   }
 
