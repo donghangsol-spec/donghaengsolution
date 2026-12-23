@@ -33,6 +33,7 @@
 .sectionTitle{font-size:16px;font-weight:900;margin-bottom:8px}
 .toolbar{display:flex;justify-content:space-between;gap:8px;align-items:center;flex-wrap:wrap;margin-bottom:10px}
 .notice{padding:12px;border-radius:9px;font-size:13px;background:#fff7ed;border:1px solid #fed7aa;color:#9a3412}
+.ntGrid{display:grid;grid-template-columns:repeat(3,1fr);gap:10px}.ntGrid label{display:flex;flex-direction:column;gap:4px;font-size:12px;font-weight:800;color:#334155}.ntGrid .wide{grid-column:span 2}.ntGrid .full{grid-column:1/-1}.ntGrid input,.ntGrid select,.ntGrid textarea{padding:9px;border:1px solid var(--line);border-radius:8px;font:inherit;font-weight:400}.ntChecks{display:flex;gap:16px;flex-wrap:wrap;font-size:13px}.ntChecks label{flex-direction:row;align-items:center}@media(max-width:700px){.ntGrid{grid-template-columns:1fr}.ntGrid .wide{grid-column:auto}}
 input.inline{padding:6px;border:1px solid var(--line);border-radius:6px}
 </style></head>
 <body>
@@ -61,6 +62,7 @@ input.inline{padding:6px;border:1px solid var(--line);border-radius:6px}
   <div class="tabs">
     <button class="tab active" data-view="signups">가입 신청</button>
     <button class="tab" data-view="companies">전체 사업장</button>
+    <button class="tab" data-view="notices">공지·팝업·자료실</button>
   </div>
 
   <section id="view-signups">
@@ -101,10 +103,35 @@ input.inline{padding:6px;border:1px solid var(--line);border-radius:6px}
       </table></div>
     </div>
   </section>
+  <section id="view-notices" hidden>
+    <div class="card">
+      <div class="sectionTitle" id="ntFormTitle">새 소식 올리기</div>
+      <p class="muted">여기에 올린 소식은 모든 사업장의 업무 화면에 보입니다. ‘팝업으로 띄우기’를 켜면 로그인할 때 창으로 뜨고, 사용자는 ‘오늘 하루 / 일주일간 보지 않기’를 고를 수 있습니다. 대시보드의 ‘소식 · 자료실’ 목록에도 함께 올라갑니다.</p>
+      <div class="ntGrid">
+        <label>구분<select id="ntCategory"><option>공지</option><option>업데이트</option><option>자료실</option><option>점검</option></select></label>
+        <label class="wide">제목<input id="ntTitle" maxlength="120" placeholder="예: 2027년도 일정 사전 오픈 및 주요 변경사항 안내"></label>
+        <label class="full">본문<textarea id="ntBody" rows="11" placeholder="안녕하세요. 동행솔루션입니다.&#10;&#10;■ 2027년도 주요 변경사항&#10;| 구분 | 2026년 | 2027년 |&#10;| 최저시급 | 10,320원 | 10,700원 |&#10;&#10;> 계약기간을 반드시 확인해 주세요.&#10;※ 최종 고시에 따라 바뀔 수 있습니다."></textarea>
+          <span class="muted">쓰는 법: 줄 맨 앞에 <b>■</b> → 굵은 소제목 · <b>| 칸 | 칸 |</b> → 표(첫 줄은 제목줄) · <b>&gt;</b> → 파란 강조 상자 · <b>※</b> → 빨간 안내 문구</span></label>
+        <label class="wide">링크 주소 (선택)<input id="ntLink" placeholder="https://..."></label>
+        <label>링크 버튼 이름<input id="ntLinkLabel" placeholder="[화면 미리보기 PDF]"></label>
+        <label class="wide">첨부파일 (선택, 20MB까지)<input id="ntFile" type="file"><span id="ntFileNow" class="muted"></span></label>
+        <label>게시 시작일<input id="ntStart" type="date"></label>
+        <label>게시 종료일 (비우면 계속)<input id="ntEnd" type="date"></label>
+        <div class="full ntChecks"><label><input id="ntPopup" type="checkbox" checked> 팝업으로 띄우기</label><label><input id="ntPinned" type="checkbox"> 목록 맨 위 고정</label><label><input id="ntPublished" type="checkbox" checked> 게시하기 (끄면 임시저장)</label></div>
+      </div>
+      <div class="actions" style="margin-top:10px"><button id="ntSave" class="btn primary">저장하기</button><button id="ntPreview" class="btn secondary">미리보기</button><button id="ntReset" class="btn secondary">새로 쓰기</button></div>
+      <div id="ntMsg" class="muted" role="status" style="margin-top:8px"></div>
+    </div>
+    <div class="card">
+      <div class="toolbar"><div class="sectionTitle" style="margin:0">올린 소식</div><button id="ntRefresh" class="btn secondary">새로고침</button></div>
+      <div class="tablewrap"><table class="table"><thead><tr><th>구분</th><th>제목</th><th>게시 기간</th><th>팝업</th><th>상태</th><th>관리</th></tr></thead><tbody id="ntBodyList"></tbody></table></div>
+    </div>
+  </section>
 </div>
 
 <script src="/api/config.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.116.0/dist/umd/supabase.min.js"></script>
+<script src="/assets/notices.js"></script>
 <script>
 const cfg=window.__DONGHAENG_CONFIG__||{};if(!cfg.supabaseUrl||!cfg.supabaseAnonKey)throw new Error('Supabase 공개 설정이 없습니다. Vercel 환경변수를 확인하세요.');
 const sb=window.supabase.createClient(cfg.supabaseUrl,cfg.supabaseAnonKey,{auth:{persistSession:true,detectSessionInUrl:true,flowType:'implicit'}});
@@ -128,7 +155,9 @@ document.querySelectorAll('.tab').forEach(t=>t.onclick=()=>{
   const view=t.dataset.view;
   $('#view-signups').hidden=view!=='signups';
   $('#view-companies').hidden=view!=='companies';
+  $('#view-notices').hidden=view!=='notices';
   if(view==='companies')loadCompanies();
+  if(view==='notices')loadAdminNotices();
 });
 
 async function boot(){
@@ -223,10 +252,45 @@ async function loadCompanies(){
 }
 $('#searchCompanies').onclick=loadCompanies;
 
+
+// ---------- 공지·팝업·자료실 ----------
+let ntEditing=null,ntRows=[];
+const ntToday=()=>{const d=new Date();return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0')};
+function ntForm(){return{category:$('#ntCategory').value,title:$('#ntTitle').value.trim(),body:$('#ntBody').value,link_url:$('#ntLink').value.trim()||null,link_label:$('#ntLinkLabel').value.trim()||null,starts_on:$('#ntStart').value,ends_on:$('#ntEnd').value||null,is_popup:$('#ntPopup').checked,is_pinned:$('#ntPinned').checked,is_published:$('#ntPublished').checked}}
+function ntResetForm(){ntEditing=null;$('#ntFormTitle').textContent='새 소식 올리기';['#ntTitle','#ntBody','#ntLink','#ntLinkLabel','#ntEnd'].forEach(s=>$(s).value='');$('#ntCategory').value='공지';$('#ntStart').value=ntToday();$('#ntPopup').checked=true;$('#ntPinned').checked=false;$('#ntPublished').checked=true;$('#ntFile').value='';$('#ntFileNow').textContent='';$('#ntMsg').textContent=''}
+async function loadAdminNotices(){
+  const {data,error}=await sb.from('platform_notices').select('*').order('created_at',{ascending:false}).limit(200);
+  if(error){$('#ntBodyList').innerHTML='<tr><td colspan="6">'+(/platform_notices|schema cache|does not exist/.test(error.message)?'아직 데이터베이스 준비가 안 됐습니다. 받은 SQL 파일(공지팝업_DB적용.sql)을 Supabase SQL Editor에서 실행해 주세요.':'조회 실패: '+esc(error.message))+'</td></tr>';return}
+  ntRows=data||[];const t=ntToday();
+  $('#ntBodyList').innerHTML=ntRows.map(n=>{const st=!n.is_published?'임시저장':n.starts_on>t?'예약':(n.ends_on&&n.ends_on<t)?'기간 끝남':'게시 중';
+    return '<tr><td>'+esc(n.category)+'</td><td>'+(n.is_pinned?'📌 ':'')+esc(n.title)+(n.file_path?' 📎':'')+'</td><td>'+esc(n.starts_on)+' ~ '+esc(n.ends_on||'계속')+'</td><td>'+(n.is_popup?'예':'-')+'</td><td><span class="badge">'+st+'</span></td><td><div class="actions"><button class="btn secondary" onclick="ntEdit(\''+n.id+'\')">고치기</button><button class="btn secondary" onclick="ntToggle(\''+n.id+'\')">'+(n.is_published?'내리기':'게시')+'</button><button class="btn danger" onclick="ntDelete(\''+n.id+'\')">삭제</button></div></td></tr>'}).join('')||'<tr><td colspan="6">아직 올린 소식이 없습니다.</td></tr>';
+}
+function ntEdit(id){const n=ntRows.find(x=>x.id===id);if(!n)return;ntEditing=n;$('#ntFormTitle').textContent='소식 고치기';$('#ntCategory').value=n.category;$('#ntTitle').value=n.title;$('#ntBody').value=n.body||'';$('#ntLink').value=n.link_url||'';$('#ntLinkLabel').value=n.link_label||'';$('#ntStart').value=n.starts_on;$('#ntEnd').value=n.ends_on||'';$('#ntPopup').checked=n.is_popup;$('#ntPinned').checked=n.is_pinned;$('#ntPublished').checked=n.is_published;$('#ntFile').value='';$('#ntFileNow').textContent=n.file_name?'지금 첨부: '+n.file_name+' (새 파일을 고르면 바뀝니다)':'';window.scrollTo({top:0,behavior:'smooth'})}
+async function ntToggle(id){const n=ntRows.find(x=>x.id===id);if(!n)return;const {error}=await sb.from('platform_notices').update({is_published:!n.is_published,updated_at:new Date().toISOString()}).eq('id',id);if(error)return alert('변경 실패: '+error.message);loadAdminNotices()}
+async function ntDelete(id){const n=ntRows.find(x=>x.id===id);if(!n||!confirm('“'+n.title+'” 소식을 삭제할까요? 되돌릴 수 없습니다.'))return;if(n.file_path)await sb.storage.from('platform-notices').remove([n.file_path]);const {error}=await sb.from('platform_notices').delete().eq('id',id);if(error)return alert('삭제 실패: '+error.message);if(ntEditing&&ntEditing.id===id)ntResetForm();loadAdminNotices()}
+$('#ntReset').onclick=ntResetForm;$('#ntRefresh').onclick=loadAdminNotices;
+$('#ntPreview').onclick=()=>{const f=ntForm();if(window.DHNoticePreview)DHNoticePreview(Object.assign({id:'preview'},f,{file_path:ntEditing?.file_path,file_name:$('#ntFile').files[0]?.name||ntEditing?.file_name}),f.is_popup)};
+$('#ntSave').onclick=async()=>{
+  const f=ntForm(),errs=DHNotices.validate(f);if(errs.length){$('#ntMsg').textContent=errs.join(' ');return}
+  const file=$('#ntFile').files[0];if(file&&file.size>20*1024*1024){$('#ntMsg').textContent='첨부파일은 20MB까지 올릴 수 있습니다.';return}
+  $('#ntSave').disabled=true;$('#ntMsg').textContent='저장하는 중입니다...';
+  try{
+    if(file){const ext=(file.name.match(/\.[A-Za-z0-9]{1,6}$/)||[''])[0].toLowerCase();const path=ntToday().slice(0,7)+'/'+crypto.randomUUID()+ext;
+      const up=await sb.storage.from('platform-notices').upload(path,file,{contentType:file.type||undefined});if(up.error)throw new Error('첨부파일 올리기 실패: '+up.error.message);
+      if(ntEditing?.file_path)await sb.storage.from('platform-notices').remove([ntEditing.file_path]);f.file_path=path;f.file_name=file.name}
+    f.updated_at=new Date().toISOString();
+    const r=ntEditing?await sb.from('platform_notices').update(f).eq('id',ntEditing.id):await sb.from('platform_notices').insert(f);
+    if(r.error)throw new Error(r.error.message);
+    ntResetForm();$('#ntMsg').textContent='저장했습니다. 업무 화면을 새로고침하면 보입니다.';await loadAdminNotices();
+  }catch(e){$('#ntMsg').textContent=/platform_notices|schema cache|bucket/i.test(e.message)?'데이터베이스 준비가 안 됐습니다. 공지팝업_DB적용.sql을 먼저 실행해 주세요.':'저장 실패: '+e.message}
+  finally{$('#ntSave').disabled=false}
+};
+ntResetForm();
 (async function init(){
   const {data:{session:s}}=await sb.auth.getSession();
   if(s){await boot()}
 })();
 </script>
+<script src="/assets/notices-ui.js"></script>
 </body>
 </html>
