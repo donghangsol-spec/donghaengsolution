@@ -61,6 +61,19 @@
     return { rows, counts };
   }
   function newsStatus(rows, ym) { const r = rows.find(x => x.ym === ym) || {}; return NEWS.map(n => ({ name: n, ...(r.items?.[n] || {}), done: !!r.items?.[n]?.date })); }
+
+  // 급여제공 특이사항(상태변화기록지) → 상담 내용에 붙일 후보
+  function specials(rows, from, to) {
+    const out = [];
+    (rows || []).filter(r => r.date >= from && r.date <= to).sort((a, b) => b.date.localeCompare(a.date)).forEach(r => {
+      if ((r.notes || []).length || String(r.note_text || '').trim()) out.push({ id: r.id + ':n', date: r.date, kind: (r.notes || []).join(', ') || '특이사항', text: String(r.note_text || '').trim() });
+      (r.obs || []).filter(o => o.level && o.level !== '변화 없음' && String(o.text || '').trim()).forEach((o, i) => out.push({ id: `${r.id}:o${i}`, date: r.date, kind: `${o.area} ${o.level}`, text: String(o.text).trim() }));
+    });
+    return out;
+  }
+  const insertText = items => items.map(x => `[${x.date} ${x.kind}] ${x.text}`).join('\n');
+  // 업무수행일지(관리자 방문 상담)도 분기 상담으로 셈
+  function fromVisits(rows) { return (rows || []).map(v => ({ id: v.id, recipient_id: v.recipient_id, date: v.date, method: '방문', target: v.target || '', staff_id: v.staff_id, source: 'visit' })); }
   const esc = s => String(s ?? '').replace(/[&<>"']/g, ch => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[ch])).replace(/\n/g, '<br>');
   function sheet(c, rec, org, staff) {
     return `<!doctype html><html lang="ko"><head><meta charset="utf-8"><title>상담일지</title><style>body{font-family:'Malgun Gothic',sans-serif;margin:26px;font-size:13px}h2{text-align:center;letter-spacing:6px}table{width:100%;border-collapse:collapse}th,td{border:1px solid #333;padding:7px;vertical-align:top}th{background:#f2f2f2;width:120px}@media print{button{display:none}}</style></head><body><button onclick="print()">인쇄</button><h2>상담일지</h2><div style="text-align:right">${esc(org || '')}</div>
@@ -69,5 +82,5 @@
   function ledger(rows, year, org, empName) {
     return `<!doctype html><html lang="ko"><head><meta charset="utf-8"><title>상담 대장 ${year}</title><style>body{font-family:'Malgun Gothic',sans-serif;margin:20px;font-size:12px}h2{text-align:center}table{width:100%;border-collapse:collapse}th,td{border:1px solid #333;padding:5px;text-align:center}th{background:#eee}@page{size:A4 landscape}@media print{button{display:none}}</style></head><body><button onclick="print()">인쇄</button><h2>${year}년 상담 대장</h2><div style="text-align:center">${esc(org || '')}</div><table><thead><tr><th>번호</th><th>수급자</th>${[1, 2, 3, 4].map(q => `<th>${q}분기</th>`).join('')}<th>급여 반영(연 1회)</th></tr></thead><tbody>${rows.map((r, i) => `<tr><td>${i + 1}</td><td>${esc(r.rec.name)}</td>${[1, 2, 3, 4].map(q => `<td>${r.qs[q].list.map(c => `${esc(c.date)} ${esc(c.target)}·${esc(empName ? empName(c.staff_id) : '')}`).join('<br>') || (r.qs[q].missing ? '미작성' : '-')}</td>`).join('')}<td>${r.reflected ? '반영함' : r.active ? '미반영' : '-'}</td></tr>`).join('')}</tbody></table></body></html>`;
   }
-  root.DHConsult = { METHODS, TARGETS, TOPICS, REFLECT, NEWS, NEWS_WAYS, SAMPLES, quarterOf, qRange, validate, reflectOk, reflectDue, grid, newsStatus, sheet, ledger };
+  root.DHConsult = { specials, insertText, fromVisits, METHODS, TARGETS, TOPICS, REFLECT, NEWS, NEWS_WAYS, SAMPLES, quarterOf, qRange, validate, reflectOk, reflectDue, grid, newsStatus, sheet, ledger };
 })(globalThis);
