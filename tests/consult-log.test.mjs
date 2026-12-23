@@ -25,3 +25,13 @@ assert.ok(C.sheet({ ...ok, content: '<a>\nb' }, { name: '강' }, '', '홍').incl
 assert.ok(C.ledger(g.rows.map((r, i) => ({ ...r, rec: { name: 'n' + i } })), '2026', '', () => '').includes('미작성'));
 assert.ok(Object.keys(C.SAMPLES).length === C.TOPICS.length);
 console.log('consult-log ok');
+{
+  const sp = J(C.specials([{ id: 's1', date: '2026-12-22', notes: ['낙상·사고'], note_text: '화장실 앞 휘청', obs: [{ area: '신체', level: '나빠짐', text: '다리 힘 약해짐' }, { area: '수면', level: '변화 없음', text: '' }] }, { id: 's2', date: '2026-10-01', note_text: '옛날' }], '2026-11-23', '2026-12-23'));
+  assert.equal(sp.length, 2); assert.equal(sp[1].kind, '신체 나빠짐');
+  assert.equal(C.insertText([sp[0]]), '[2026-12-22 낙상·사고] 화장실 앞 휘청');
+  const v = J(C.fromVisits([{ id: 'v', recipient_id: 'a', date: '2026-02-01', staff_id: 'e' }]));
+  assert.equal(v[0].source, 'visit');
+  const g2 = J(C.grid([{ id: 'a', status: '이용중', contract_start: '2024-01-01' }], v, '2026', '2026-12-23'));
+  assert.equal(g2.rows[0].qs[1].list.length, 1);
+  console.log('specials ok');
+}
