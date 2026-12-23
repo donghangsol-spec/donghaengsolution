@@ -1,11 +1,11 @@
 // 수급자 상세정보 카드 · 보류/퇴소/재개 처리 · 엑셀 내려받기 · 추가 필터
 (function () {
   'use strict';
-  const D = window.DHRecipientDetail, U = window.DHUsePlan, TP = 'rc_profile', TH = 'rc_status_hist', TU = 'rc_use_plan', TV = 'rc_vehicle_setting';
+  const D = window.DHRecipientDetail, U = window.DHUsePlan, TP = 'rc_profile', TH = 'rc_status_hist', TU = 'rc_use_plan', TV = 'rc_vehicle_setting', TD = 'rc_docs', TC = 'rc_change_reason';
   if (!D || !document.getElementById('rcFormCard')) return;
   const pad = x => String(x).padStart(2, '0');
   const today = () => { const d = new Date(); return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`; };
-  const st = { key: '', profiles: {}, profileRows: {}, hist: [], plans: {}, planRows: {}, vehicles: null, ok: true, sel: null, action: null };
+  const st = { key: '', profiles: {}, profileRows: {}, hist: [], plans: {}, planRows: {}, vehicles: null, docs: {}, changes: [], extra: {}, ok: true, sel: null, action: null };
   window.DHRcProfiles = st.profiles;
   const card = document.createElement('div'); card.className = 'card'; card.id = 'rcDetail'; card.hidden = true;
   document.getElementById('rcFormCard').after(card);
@@ -38,12 +38,13 @@
   async function loadProfiles(force) {
     if (typeof sb === 'undefined' || !companyId) return;
     const k = companyId; if (!force && st.key === k) return; st.key = k;
-    const x = await sb.from('resident_care_records').select('*').eq('company_id', companyId).in('template_key', [TP, TH, TU, TV]).limit(10000);
+    const x = await sb.from('resident_care_records').select('*').eq('company_id', companyId).in('template_key', [TP, TH, TU, TV, TD, TC]).limit(10000);
     if (st.key !== k) return;
     st.ok = !x.error; Object.keys(st.profiles).forEach(i => delete st.profiles[i]); st.profileRows = {};
     (x.data || []).forEach(r => { if (r.template_key === TP && r.recipient_id) { st.profiles[r.recipient_id] = r.data || {}; st.profileRows[r.recipient_id] = r; } });
     st.hist = (x.data || []).filter(r => r.template_key === TH);
-    st.plans = {}; st.planRows = {}; st.vehicles = null;
+    st.plans = {}; st.planRows = {}; st.vehicles = null; st.docs = {}; st.changes = (x.data || []).filter(r => r.template_key === TC);
+    (x.data || []).forEach(r => { if (r.template_key === TD && r.recipient_id) st.docs[r.recipient_id] = r; });
     (x.data || []).forEach(r => { if (r.template_key === TU && r.recipient_id) { st.plans[r.recipient_id] = U.clean(r.data); st.planRows[r.recipient_id] = r; } if (r.template_key === TV) st.vehicles = r; });
     const groups = [...new Set(Object.values(st.profiles).map(p => p.care_group).filter(Boolean))].sort(), cur = fGroup.value;
     fGroup.innerHTML = '<option value="">전체 케어그룹</option>' + groups.map(g => `<option>${esc(g)}</option>`).join(''); fGroup.value = groups.includes(cur) ? cur : '';
@@ -71,9 +72,12 @@
       <tr><td>보호자2</td><td>${esc(p.guardian2_name || '-')}</td><td>${esc(p.guardian2_relation || '-')}</td><td>${esc(p.guardian2_birth || '-')}</td><td>${esc(p.guardian2_phone || '-')}</td><td>-</td></tr></tbody></table></div>
       ${canEdit && st.ok ? '<button class="btn secondary" data-rd="pedit" style="margin-top:8px">추가 정보·보호자 수정</button>' : ''}<div data-rd="pform" hidden></div>
       <div data-rd="plan" style="margin-top:14px"></div>
+      <div data-rd="grid" style="margin-top:14px"></div>
+      <div data-rd="docs" style="margin-top:14px"></div>
+      <div data-rd="chg" style="margin-top:14px"></div>
       <div style="margin-top:12px"><b>급여개시 · 보류 · 퇴소 이력</b><div class="tablewrap"><table><thead><tr><th>날짜</th><th>구분</th><th>사유</th><th>연계기록지</th><th>퇴소 정산</th><th>메모</th><th></th></tr></thead><tbody>${hist.map(h => `<tr><td>${esc(h.date)}</td><td><b>${esc(h.kind)}</b>${h.auto ? ' <span class="muted">(급여개시일·계약일 기준)</span>' : ''}</td><td>${esc(h.reason || '-')}</td><td>${h.kind === '퇴소' ? (h.linkage ? '제공함' : '-') : ''}</td><td>${h.kind === '퇴소' ? (h.settled ? '완료' : '<span class="chip warn">확인 필요</span>') : ''}</td><td>${esc(h.note || '')}</td><td>${h.id && canEdit ? `<button class="btn secondary" data-del="${h.id}">삭제</button>` : ''}</td></tr>`).join('') || '<tr><td colspan="7">이력이 없습니다. 급여개시일을 [추가 정보]에 적으면 첫 줄로 보입니다.</td></tr>'}</tbody></table></div></div>
       <div style="margin-top:12px"><b>이 수급자 관련 화면</b><div class="toolbar" style="justify-content:flex-start;margin-top:6px">${LINKS.map(([v, l]) => `<button class="btn secondary" data-go="${v}">${l}</button>`).join('')}</div><div class="muted" style="margin-top:4px">진단명·주민등록번호는 적지 않습니다.</div></div>`;
-    renderPlan(r, canEdit);
+    renderPlan(r, canEdit); renderGrid(r); renderDocs(r, canEdit); renderChanges(r, canEdit);
     q('close').onclick = () => { st.sel = null; card.hidden = true; };
     if (q('edit')) q('edit').onclick = () => window.careEditRecipient(r.id);
     if (q('pedit')) q('pedit').onclick = () => openProfile(r, p);
@@ -131,6 +135,59 @@
       await loadProfiles(true); render();
     };
   }
+
+  const chip = lv => lv === 'red' ? 'bad' : lv === 'amber' ? 'warn' : 'ok';
+  async function loadExtra(id) {
+    if (typeof sb === 'undefined' || !companyId || st.loadingExtra === id) return; st.loadingExtra = id;
+    const from = D.lastHalves(today(), 3).pop().start.slice(0, 4) + '-01-01';
+    const [a, p] = await Promise.all([sb.from('resident_care_records').select('*').eq('company_id', companyId).eq('recipient_id', id).in('template_key', ['hc_basic_assess', 'hc_needs_assess']).gte('record_date', from).limit(500), sb.from('homecare_plans').select('id,written_on,period_start,period_end').eq('company_id', companyId).eq('recipient_id', id).gte('written_on', from).limit(100)]);
+    st.extra[id] = { assess: (a.data || []).filter(x => x.template_key === 'hc_basic_assess').map(x => ({ ...x.data, date: x.record_date })), needs: (a.data || []).filter(x => x.template_key === 'hc_needs_assess').map(x => ({ date: x.record_date })), plans: p.error ? [] : (p.data || []) };
+    st.loadingExtra = null; if (st.sel === id) render();
+  }
+  function renderGrid(r) {
+    const box = q('grid'), ex = st.extra[r.id];
+    if (!ex) { box.innerHTML = '<b>평가·계획 현황</b> <span class="muted">불러오는 중…</span>'; loadExtra(r.id); return; }
+    const p = st.profiles[r.id] || {}, g = D.assessGrid(ex.assess, ex.needs, ex.plans, today(), p.service_start_date || r.contract_start);
+    const go = { '낙상위험도': 'hcassess', '욕창위험도': 'hcassess', '인지기능': 'hcassess', '욕구사정': 'hcneeds', '급여제공계획': 'homeplans' };
+    box.innerHTML = `<b>평가·계획 현황</b> <span class="muted">낙상·욕창·인지 반기 1회, 욕구사정 연 1회, 급여제공계획 연 1회</span><div class="tablewrap"><table><thead><tr><th>반기</th>${g[0].cols.map(c => `<th><a href="#" data-gg="${go[c]}">${c}</a></th>`).join('')}</tr></thead><tbody>${g.map(h => `<tr><td style="white-space:nowrap">${h.label}</td>${h.cols.map(c => { const x = h.cells[c]; return `<td>${x.date ? `${esc(x.date)}<div class="muted">${esc(x.text || '')}</div>${x.replan ? '<span class="chip warn">계획서 재작성 필요</span>' : ''}` : x.missing ? '<span class="chip bad">미실시</span>' : `<span class="muted">${esc(x.note || '-')}</span>`}${x.warn ? `<div><span class="chip bad">${esc(x.warn)}</span></div>` : ''}</td>`; }).join('')}</tr>`).join('')}</tbody></table></div>`;
+    box.querySelectorAll('[data-gg]').forEach(a => a.onclick = e => { e.preventDefault(); document.querySelector(`.nav[data-view="${a.dataset.gg}"]`)?.click(); });
+  }
+  function renderDocs(r, canEdit) {
+    const box = q('docs'), row = st.docs[r.id], docs = row?.data?.items || {}, plan = st.plans[r.id];
+    const transport = !!plan?.rows?.some(x => x.start_vehicle !== U.NO_CAR || x.end_vehicle !== U.NO_CAR);
+    const list = D.docStatus(docs, transport, today());
+    box.innerHTML = `<b>이용 시 제공·안내 문서</b> <span class="muted">${transport ? '송영을 이용하므로 안전수칙·운행표도 확인합니다.' : '송영 이용 계획이 없으면 안전수칙·운행표는 빠집니다.'}</span><div class="tablewrap"><table><thead><tr><th>문서</th><th>제공일</th><th>방법</th><th>서명</th><th>확인</th>${canEdit && st.ok ? '<th></th>' : ''}</tr></thead><tbody>${list.map(d => `<tr data-doc="${d.key}"><td>${esc(d.name)}${d.yearly ? ' <span class="muted">(연 1회)</span>' : ''}</td><td>${canEdit && st.ok ? `<input type="date" data-dd value="${esc(d.date)}">` : esc(d.date || '-')}</td><td>${canEdit && st.ok ? `<select data-dm><option value="">-</option>${D.DOC_METHODS.map(m => `<option ${m === d.method ? 'selected' : ''}>${m}</option>`).join('')}</select>` : esc(d.method || '-')}</td><td>${canEdit && st.ok ? `<input type="checkbox" data-ds style="width:auto;margin:0" ${d.signed ? 'checked' : ''}>` : d.signed ? '받음' : '-'}</td><td>${d.text ? `<span class="chip ${chip(d.level)}">${esc(d.text)}</span>` : '<span class="chip ok">완료</span>'}</td>${canEdit && st.ok ? '<td><button class="btn secondary" data-dtoday>오늘 제공</button></td>' : ''}</tr>`).join('')}</tbody></table></div>${canEdit && st.ok ? '<button class="btn primary" data-dsave style="margin-top:6px">문서 제공 기록 저장</button> <span class="muted" data-dmsg></span>' : ''}`;
+    box.querySelectorAll('[data-dtoday]').forEach(b => b.onclick = () => { const tr = b.closest('tr'); tr.querySelector('[data-dd]').value = today(); if (!tr.querySelector('[data-dm]').value) tr.querySelector('[data-dm]').value = '직접 전달'; });
+    const sv = box.querySelector('[data-dsave]'); if (!sv) return;
+    sv.onclick = async () => {
+      const items = { ...docs }; box.querySelectorAll('[data-doc]').forEach(tr => { const d = tr.querySelector('[data-dd]').value; items[tr.dataset.doc] = d ? { date: d, method: tr.querySelector('[data-dm]').value, signed: tr.querySelector('[data-ds]').checked } : undefined; if (!d) delete items[tr.dataset.doc]; });
+      const m = box.querySelector('[data-dmsg]'); m.textContent = '저장 중…';
+      const x = row ? await sb.from('resident_care_records').update({ data: { items } }).eq('id', row.id).eq('company_id', companyId).select('id') : await sb.from('resident_care_records').insert({ company_id: companyId, recipient_id: r.id, template_key: TD, record_date: today(), data: { items } }).select('id');
+      if (x.error || !x.data?.length) return (m.textContent = '저장하지 못했습니다: ' + (x.error?.message || '권한을 확인해 주세요.'));
+      await loadProfiles(true); render();
+    };
+  }
+  function renderChanges(r, canEdit) {
+    const box = q('chg'), list = st.changes.filter(c => c.recipient_id === r.id).sort((a, b) => b.record_date.localeCompare(a.record_date));
+    box.innerHTML = `<div class="toolbar"><div><b>급여 변경 사유서</b> <span class="muted">이용 요일·시간·서비스를 바꿀 때 사유를 남기고 수급자(보호자) 확인을 받습니다.</span></div>${canEdit && st.ok ? '<button class="btn secondary" data-cnew>사유서 작성</button>' : ''}</div><div class="tablewrap"><table><thead><tr><th>작성일</th><th>변경 내용</th><th>사유</th><th></th></tr></thead><tbody>${list.map(c => `<tr><td>${esc(c.record_date)}</td><td>${esc(c.data?.before || '')} → ${esc(c.data?.after || '')}</td><td>${esc(c.data?.reason || '')}</td><td style="white-space:nowrap"><button class="btn secondary" data-cpr="${c.id}">출력</button>${canEdit ? ` <button class="btn secondary" data-cdel="${c.id}">삭제</button>` : ''}</td></tr>`).join('') || '<tr><td colspan="4" class="muted">작성한 사유서가 없습니다.</td></tr>'}</tbody></table></div><div data-cform hidden></div>`;
+    const org = () => (typeof companies !== 'undefined' && companies.find?.(c => c.id === companyId)?.name) || '';
+    box.querySelectorAll('[data-cpr]').forEach(b => b.onclick = () => { const c = list.find(x => x.id === b.dataset.cpr); const w = window.open('', '_blank'); if (!w) return alert('팝업이 막혀 있습니다. 팝업을 허용해 주세요.'); w.document.write(D.changeSheet({ ...c.data, date: c.record_date }, r, org())); w.document.close(); });
+    box.querySelectorAll('[data-cdel]').forEach(b => b.onclick = async () => { if (!confirm('이 사유서를 지울까요?')) return; const x = await sb.from('resident_care_records').delete().eq('id', b.dataset.cdel).eq('company_id', companyId).select('id'); if (x.error || !x.data?.length) return alert('삭제하지 못했습니다.'); await loadProfiles(true); render(); });
+    const nb = box.querySelector('[data-cnew]'); if (!nb) return;
+    nb.onclick = () => {
+      const f = box.querySelector('[data-cform]'); f.hidden = false;
+      f.innerHTML = `<div class="form" style="margin-top:8px"><label>작성일<input type="date" data-c="date" value="${today()}"></label><label>적용 시작일<input type="date" data-c="apply_on"></label><label>작성자<input data-c="writer" maxlength="20"></label><label style="grid-column:1/-1">변경 전<textarea data-c="before" rows="2" maxlength="300" placeholder="예: 월~금 08:00~18:30, 송영 1호차"></textarea></label><label style="grid-column:1/-1">변경 후<textarea data-c="after" rows="2" maxlength="300" placeholder="예: 월·수·금 08:00~18:30"></textarea></label><label style="grid-column:1/-1">변경 사유<textarea data-c="reason" rows="2" maxlength="400" placeholder="진단명은 적지 마세요"></textarea></label><label style="grid-column:1/-1">수급자·보호자 의견<input data-c="opinion" maxlength="200"></label><label>확인한 분(수급자·보호자)<input data-c="consent_name" maxlength="20"></label></div><div class="toolbar" style="justify-content:flex-start;margin-top:6px"><button class="btn primary" data-csave>저장</button><button class="btn secondary" data-ccancel>취소</button><span class="muted" data-cmsg></span></div>`;
+      f.querySelector('[data-ccancel]').onclick = () => { f.hidden = true; };
+      f.querySelector('[data-csave]').onclick = async () => {
+        const v = {}; f.querySelectorAll('[data-c]').forEach(i => { v[i.dataset.c] = i.value.trim(); });
+        const e = D.validateChange(v); if (D.hasRrn(v)) e.push('주민등록번호로 보이는 값이 있습니다.'); const m = f.querySelector('[data-cmsg]'); if (e.length) return (m.textContent = e.join(' '));
+        const { date, ...data } = v; m.textContent = '저장 중…';
+        const x = await sb.from('resident_care_records').insert({ company_id: companyId, recipient_id: r.id, template_key: TC, record_date: date, data }).select('id');
+        if (x.error || !x.data?.length) return (m.textContent = '저장하지 못했습니다: ' + (x.error?.message || '권한을 확인해 주세요.'));
+        await loadProfiles(true); render();
+      };
+    };
+  }
   function openProfile(r, p) {
     const f = q('pform'); f.hidden = false;
     const inp = (k, label, type = 'text', extra = '') => `<label>${label}<input data-pf="${k}" type="${type}" value="${esc(p[k] || '')}" ${extra}></label>`;
@@ -179,6 +236,6 @@
       await loadProfiles(true); await window.careReload?.(); render();
     };
   }
-  window.rcOpenDetail = async id => { st.sel = id; await loadProfiles(false); render(); card.scrollIntoView({ behavior: 'smooth', block: 'start' }); };
+  window.rcOpenDetail = async id => { st.sel = id; delete st.extra[id]; await loadProfiles(false); render(); card.scrollIntoView({ behavior: 'smooth', block: 'start' }); };
   document.querySelector('.nav[data-view="recipients"]')?.addEventListener('click', () => loadProfiles(true));
 })();
