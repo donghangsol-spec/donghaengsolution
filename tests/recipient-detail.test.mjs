@@ -26,3 +26,16 @@ console.log('recipient-detail ok');
 h = J(D.history({}, {}, [{ id: 'x', record_date: '2026-12-23', created_at: '2026-12-23T01:00', data: { kind: '보류' } }, { id: 'y', record_date: '2026-12-23', created_at: '2026-12-23T02:00', data: { kind: '퇴소' } }]));
 assert.deepEqual(h.map(x => x.kind), ['퇴소', '보류']);
 console.log('same-day order ok');
+{
+  let ds = J(D.docStatus({ privacy: { date: '2026-01-01' }, staff_rights: { date: '2025-01-01' }, life_care: { date: '2026-02-01' } }, false, T));
+  assert.equal(ds.length, 4); assert.equal(ds.find(d => d.key === 'privacy').text, '서명 받기 필요'); assert.match(ds.find(d => d.key === 'staff_rights').text, /1년/); assert.equal(ds.find(d => d.key === 'life_care').level, '');
+  assert.equal(J(D.docStatus({}, true, T)).length, 6);
+  const g = J(D.assessGrid([{ kind: '낙상위험도', date: '2026-10-06', level: '저위험', score: 2, replan: true }, { kind: '욕창위험도', date: '2026-09-16', score: 15 }], [{ date: '2026-10-26' }], [{ written_on: '2026-08-01', period_start: '2026-08-01', period_end: '2027-07-31' }], T, '2024-05-01'));
+  assert.equal(g.length, 3); assert.equal(g[0].label, '2026년 하반기'); assert.equal(g[0].cells['낙상위험도'].text, '저위험 2점');
+  assert.equal(g[0].cells['인지기능'].missing, true); assert.match(g[0].cells['급여제공계획'].warn, /다시 작성/);
+  assert.equal(g[1].cells['욕구사정'].note, '연 1회 (같은 해 실시)');
+  assert.equal(J(D.assessGrid([], [], [], T, '2027-01-01'))[0].cells['낙상위험도'].missing, false);
+  assert.equal(D.validateChange({ date: T, before: 'a', after: '', reason: '' }).length, 2);
+  assert.ok(D.changeSheet({ date: T, before: '<a>', after: 'b', reason: 'c\nd' }, { name: '강' }, 'X').includes('&lt;a&gt;'));
+  console.log('docs/grid/change ok');
+}

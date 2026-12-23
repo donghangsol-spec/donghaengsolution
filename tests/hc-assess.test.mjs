@@ -25,3 +25,16 @@ s = J(A.status({ contract_start: '2026-11-01' }, [], h, '2026-10-20')); assert.e
 const sh = A.buildSheet(h, [{ rec: { name: '<a>' }, s: A.status(rec, list, h, '2026-12-22') }], id => '직원', {});
 assert.ok(sh.includes('&lt;a&gt;') && sh.includes('15점') && sh.includes('병원'));
 console.log('hc-assess ok');
+{
+  const H = A.HUHN, B = A.BRADEN;
+  assert.equal(H.length, 7); assert.equal(B.length, 6);
+  const r = A.sumItems(H, { age: 3, mind: 4, toilet: 0, falls: 2, activity: 1, gait: 2 });
+  assert.equal(r.sum, 12); assert.equal(r.missing.length, 1);
+  assert.equal(A.huhnLevel(4), '저위험'); assert.equal(A.huhnLevel(5), '중위험'); assert.equal(A.huhnLevel(11), '고위험'); assert.equal(A.huhnLevel(''), '');
+  assert.equal(A.sumItems(B, { sensory: 1, moisture: 1, activity: 1, mobility: 1, nutrition: 1, friction: 1 }).sum, 6);
+  assert.equal(A.sumItems(B, { sensory: 9 }).missing.length, 6);
+  assert.equal(A.ageScore('1961-01-01', '2026-12-23'), 1); assert.equal(A.ageScore('1940-12-24', '2020-12-23'), 2); assert.equal(A.ageScore('', '2026-01-01'), '');
+  const sh = A.scaleSheet('낙상위험도', { date: '2026-12-23', items: { age: 1 }, score: 1, reason: '재사정' }, { name: '<강>' }, '', '');
+  assert.ok(sh.includes('&lt;강&gt;') && sh.includes('■ 재사정') && sh.includes('저위험'));
+  console.log('scales ok');
+}

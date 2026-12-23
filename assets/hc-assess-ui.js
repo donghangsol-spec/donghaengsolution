@@ -46,19 +46,33 @@
   }
   const empSel = (f, v) => `<select data-k="${f}" data-f="assessor"><option value="">-</option>${employees.filter(e => e.status !== '퇴사' || e.id === v).map(e => `<option value="${e.id}"${e.id === v ? ' selected' : ''}>${esc(e.name)}</option>`).join('')}</select>`;
   const opts = (arr, v) => '<option value="">-</option>' + arr.map(x => `<option${x === v ? ' selected' : ''}>${esc(x)}</option>`).join('');
+
+  const scaleBox = (k, scale) => `<details data-sc="${k}"><summary style="cursor:pointer;font-weight:800;color:#1d4ed8">점수표로 계산하기</summary><div style="display:grid;gap:6px;margin-top:6px">${scale.map(([key, l, op]) => `<label>${l}<select data-k="${k}" data-item="${key}"><option value="">-</option>${op.map(([t, v]) => `<option value="${v}">${esc(t)} (${v}점)</option>`).join('')}</select></label>`).join('')}<div class="muted" data-sum="${k}"></div></div></details>`;
+  function wireScale(k, scale, rec) {
+    const sels = root.querySelectorAll(`[data-k="${k}"][data-item]`), out = root.querySelector(`[data-sum="${k}"]`);
+    const calc = () => { const ans = {}; sels.forEach(x => { ans[x.dataset.item] = x.value === '' ? '' : Number(x.value); }); const r = A.sumItems(scale, ans); const sc = root.querySelector(`[data-k="${k}"][data-f="score"]`);
+      if (r.missing.length) { out.textContent = `지금까지 ${r.sum}점 · 남은 항목: ${r.missing.join(', ')}`; return; }
+      sc.value = r.sum; if (k === '낙상위험도') { root.querySelector('[data-k="낙상위험도"][data-f="level"]').value = A.huhnLevel(r.sum); out.textContent = `합계 ${r.sum}점 → ${A.huhnLevel(r.sum)} (4점 이하 낮음 · 5~10점 높음 · 11점 이상 아주 높음)`; } else { sc.dispatchEvent(new Event('input')); out.textContent = `합계 ${r.sum}점 → ${A.bradenLevel(r.sum)}`; } };
+    sels.forEach(x => x.onchange = calc);
+    if (k === '낙상위험도') { const ag = root.querySelector('[data-k="낙상위험도"][data-item="age"]'), dt = root.querySelector('[data-k="낙상위험도"][data-f="date"]'); const setAge = () => { const v = A.ageScore(rec?.birth_date, dt.value || today()); if (v !== '') { ag.value = String(v); calc(); } }; dt.addEventListener('change', setAge); setAge(); }
+  }
+  const itemsOf = k => { const sels = root.querySelectorAll(`[data-k="${k}"][data-item]`), o = {}; let any = false; sels.forEach(x => { if (x.value !== '') { o[x.dataset.item] = Number(x.value); any = true; } }); return any ? o : null; };
   function open(rid) {
     st.sel = rid; const rec = st.recs.find(r => r.id === rid); q('title').textContent = `${rec?.name || ''} 기초평가`; q('msg').textContent = '';
     const t = today(), F = (k, inner) => `<div style="border:1px solid var(--line,#ddd);border-radius:10px;padding:10px"><b>${k}</b><div style="display:grid;gap:6px;margin-top:6px"><label>평가일<input type="date" data-k="${k}" data-f="date" max="${t}"></label><label>평가 직원${empSel(k, '')}</label><label style="display:flex;gap:6px;align-items:center"><input type="checkbox" data-k="${k}" data-f="face" checked style="width:auto;margin:0"> 수급자를 직접 만나 평가함(대면)</label>${inner}<label>메모<input data-k="${k}" data-f="note" maxlength="200"></label></div></div>`;
-    q('forms').innerHTML = F('낙상위험도', `<label>위험 수준<select data-k="낙상위험도" data-f="level">${opts(A.FALL_LV, '')}</select></label><label>점수(도구 점수, 선택)<input type="number" data-k="낙상위험도" data-f="score"></label>`)
-      + F('욕창위험도', `<label>점수(6~23점, 18점 이하 위험)<input type="number" min="6" max="23" data-k="욕창위험도" data-f="score"></label><div class="muted" data-ha="blv"></div>`)
+    q('forms').innerHTML = F('낙상위험도', `<label>평가 사유<select data-k="낙상위험도" data-f="reason">${opts(['신규', '재사정', '상태변화'], '')}</select></label>${scaleBox('낙상위험도', A.HUHN)}<label>위험 수준<select data-k="낙상위험도" data-f="level">${opts(A.FALL_LV, '')}</select></label><label>점수(도구 점수, 선택)<input type="number" data-k="낙상위험도" data-f="score"></label>`)
+      + F('욕창위험도', `<label>평가 사유<select data-k="욕창위험도" data-f="reason">${opts(['신규', '재사정', '상태변화'], '')}</select></label>${scaleBox('욕창위험도', A.BRADEN)}<label>점수(6~23점, 18점 이하 위험)<input type="number" min="6" max="23" data-k="욕창위험도" data-f="score"></label><div class="muted" data-ha="blv"></div>`)
       + F('인지기능', `<label style="display:flex;gap:6px;align-items:center"><input type="checkbox" data-k="인지기능" data-f="outside" style="width:auto;margin:0"> 공인기관(병원·보건소·치매안심센터) 검사 결과로 대신함</label><label>기관명<input data-k="인지기능" data-f="org" maxlength="40"></label><label>도구<select data-k="인지기능" data-f="tool">${opts(A.COG_TOOLS, '')}</select></label><label>점수<input type="number" data-k="인지기능" data-f="score"></label><label>결과<input data-k="인지기능" data-f="result" maxlength="60" placeholder="예: 경도 저하, 정상"></label><label>객관적 자료 종류(해당 시)<select data-k="인지기능" data-f="doc_type">${opts(A.DOCS, '')}</select></label><label>자료 발급(처방·진단)일<input type="date" data-k="인지기능" data-f="doc_on"></label><div class="muted" style="font-size:12px">진단명은 적지 마세요. 자료 원본은 기관 서류철에 보관합니다.</div>`);
     const b = root.querySelector('[data-k="욕창위험도"][data-f="score"]'); b.oninput = () => { q('blv').textContent = A.bradenLevel(b.value); };
+    q('forms').insertAdjacentHTML('beforeend', '<label style="grid-column:1/-1;display:flex;gap:6px;align-items:center"><input type="checkbox" data-ha="replan" style="width:auto;margin:0"> 평가 결과 급여제공계획서를 다시 작성해야 함</label>');
+    wireScale('낙상위험도', A.HUHN, rec); wireScale('욕창위험도', A.BRADEN, rec);
     q('panel').hidden = false; hist(); q('panel').scrollIntoView({ block: 'start' });
   }
   function hist() {
     const xs = listOf(st.sel);
-    q('hist').innerHTML = xs.map(a => `<tr><td>${esc(a.date)}</td><td>${esc(a.kind)}</td><td>${esc(short(a))}${a.doc_type ? `<div class="muted">자료: ${esc(a.doc_type)} ${esc(a.doc_on)}</div>` : ''}</td><td>${esc(a.source === '공인기관' ? a.org : empName(a.assessor))}${a.face || a.source === '공인기관' ? '' : ' <b style="color:var(--bad)">비대면</b>'}</td><td><button class="btn secondary" type="button" data-del="${a.id}">삭제</button></td></tr>`).join('') || '<tr><td colspan="5" class="muted">기록이 없습니다.</td></tr>';
+    q('hist').innerHTML = xs.map(a => `<tr><td>${esc(a.date)}</td><td>${esc(a.kind)}</td><td>${esc(short(a))}${a.doc_type ? `<div class="muted">자료: ${esc(a.doc_type)} ${esc(a.doc_on)}</div>` : ''}</td><td>${esc(a.source === '공인기관' ? a.org : empName(a.assessor))}${a.face || a.source === '공인기관' ? '' : ' <b style="color:var(--bad)">비대면</b>'}</td><td style="white-space:nowrap">${a.kind !== '인지기능' ? `<button class="btn secondary" type="button" data-pr="${a.id}">기록지</button> ` : ''}<button class="btn secondary" type="button" data-del="${a.id}">삭제</button></td></tr>`).join('') || '<tr><td colspan="5" class="muted">기록이 없습니다.</td></tr>';
     root.querySelectorAll('[data-del]').forEach(b => b.onclick = () => del(b.dataset.del));
+    root.querySelectorAll('[data-pr]').forEach(b => b.onclick = () => { const a = xs.find(x => x.id === b.dataset.pr); if (!a) return; const rec = st.recs.find(r => r.id === st.sel); const w = window.open('', '_blank'); if (!w) return alert('팝업이 막혀 있습니다. 팝업을 허용해 주세요.'); const org = (typeof companies !== 'undefined' && companies.find?.(c => c.id === companyId)?.name) || ''; w.document.write(A.scaleSheet(a.kind, a, rec, org, empName(a.assessor))); w.document.close(); });
   }
   const val = (k, f) => { const el = root.querySelector(`[data-k="${k}"][data-f="${f}"]`); return !el ? '' : el.type === 'checkbox' ? el.checked : el.value.trim(); };
   q('save').onclick = async () => {
@@ -67,6 +81,8 @@
       if (!val(k, 'date')) continue;
       const a = { kind: k, date: val(k, 'date'), assessor: val(k, 'assessor'), face: val(k, 'face'), note: val(k, 'note'), score: val(k, 'score') === '' ? '' : Number(val(k, 'score')) };
       if (k === '낙상위험도') a.level = val(k, 'level');
+      if (k !== '인지기능') { a.reason = val(k, 'reason'); const it = itemsOf(k); if (it) a.items = it; }
+      if (q('replan')?.checked) a.replan = true;
       if (k === '인지기능') Object.assign(a, { source: val(k, 'outside') ? '공인기관' : '직원', org: val(k, 'org'), tool: val(k, 'tool'), result: val(k, 'result'), doc_type: val(k, 'doc_type'), doc_on: val(k, 'doc_on') });
       const bad = A.validate(a, { today: t }); if (bad) return (q('msg').textContent = bad);
       list.push(a);

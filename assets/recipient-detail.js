@@ -63,5 +63,52 @@
     return o;
   }
   function hasRrn(obj) { return /\d{6}\s*-?\s*[1-8]\d{6}/.test(Object.values(obj || {}).join(' ')); }
-  root.DHRecipientDetail = { BILL, DISCHARGE_REASONS, HOLD_REASONS, PROFILE_KEYS, NEXT_STATUS, copayLabel, expiry, age, history, validateAction, dischargeTodo, buildCsv, cleanProfile, hasRrn };
+
+  // 입소(이용) 시 제공·안내 문서
+  const DOCS = [
+    { key: 'privacy', name: '개인정보 수집·이용 동의서', sign: true },
+    { key: 'transport_safety', name: '이동서비스(송영) 안전수칙', transport: true },
+    { key: 'vehicle_table', name: '차량 운행표', transport: true },
+    { key: 'staff_rights', name: '직원 인권 보호지침 안내', yearly: true },
+    { key: 'life_care', name: '연명의료결정제도 안내' },
+    { key: 'grievance', name: '고충처리 절차 안내' }];
+  const DOC_METHODS = ['직접 전달', '문자', '우편', '이메일'];
+  function docStatus(docs, usesTransport, today) {
+    return DOCS.filter(d => !d.transport || usesTransport).map(d => {
+      const x = docs?.[d.key] || {};
+      let level = '', text = '';
+      if (!x.date) { level = 'amber'; text = '제공 기록 없음'; }
+      else if (d.yearly && daysBetween(x.date, today) > 365) { level = 'amber'; text = '1년이 지나 다시 안내 필요'; }
+      else if (d.sign && !x.signed) { level = 'amber'; text = '서명 받기 필요'; }
+      return { ...d, date: x.date || '', method: x.method || '', signed: !!x.signed, level, text };
+    });
+  }
+  // 반기별 평가·계획 현황 (최근 3개 반기)
+  const halfOf = d => { const y = d.slice(0, 4), h1 = Number(d.slice(5, 7)) <= 6; return { key: `${y}-${h1 ? 'H1' : 'H2'}`, label: `${y}년 ${h1 ? '상반기' : '하반기'}`, start: `${y}-${h1 ? '01-01' : '07-01'}`, end: `${y}-${h1 ? '06-30' : '12-31'}` }; };
+  function lastHalves(today, n) { const out = []; let h = halfOf(today); for (let i = 0; i < n; i++) { out.push(h); h = halfOf(h.key.endsWith('H1') ? `${Number(h.key.slice(0, 4)) - 1}-12-01` : `${h.key.slice(0, 4)}-01-01`); } return out; }
+  function assessGrid(assess, needs, plans, today, serviceStart) {
+    const cols = ['낙상위험도', '욕창위험도', '인지기능', '욕구사정', '급여제공계획'];
+    return lastHalves(today, 3).map(h => {
+      const inH = d => d && d >= h.start && d <= h.end, active = !serviceStart || serviceStart <= h.end;
+      const cells = {};
+      ['낙상위험도', '욕창위험도', '인지기능'].forEach(k => { const xs = (assess || []).filter(a => a.kind === k && inH(a.date)).sort((a, b) => b.date.localeCompare(a.date)); cells[k] = xs[0] ? { date: xs[0].date, text: k === '낙상위험도' ? (xs[0].level || '') + (xs[0].score !== '' && xs[0].score != null ? ` ${xs[0].score}점` : '') : `${xs[0].score ?? ''}${xs[0].score !== '' && xs[0].score != null ? '점' : ''} ${xs[0].result || ''}`.trim(), replan: !!xs[0].replan } : { missing: active && h.start <= today }; });
+      const n = (needs || []).filter(x => inH(x.date)).sort((a, b) => b.date.localeCompare(a.date))[0];
+      const yearHas = (needs || []).some(x => x.date && x.date.slice(0, 4) === h.key.slice(0, 4));
+      cells['욕구사정'] = n ? { date: n.date, text: '실시' } : { missing: false, note: yearHas ? '연 1회 (같은 해 실시)' : '' };
+      const pl = (plans || []).filter(x => inH(x.written_on)).sort((a, b) => b.written_on.localeCompare(a.written_on))[0];
+      cells['급여제공계획'] = pl ? { date: pl.written_on, text: pl.period_start ? `적용 ${pl.period_start}~${pl.period_end || ''}` : '' } : { missing: false };
+      const replanAfter = Object.values(cells).filter(c => c.replan).map(c => c.date).sort().pop();
+      if (replanAfter && !(plans || []).some(x => x.written_on >= replanAfter)) cells['급여제공계획'].warn = '평가 결과로 계획서 다시 작성 필요';
+      return { ...h, cells, cols };
+    });
+  }
+  // 급여 변경 사유서
+  function validateChange(f) { const e = []; if (!f.date) e.push('작성일을 넣어 주세요.'); if (!String(f.before || '').trim() || !String(f.after || '').trim()) e.push('변경 전·후 내용을 적어 주세요.'); if (!String(f.reason || '').trim()) e.push('변경 사유를 적어 주세요.'); return e; }
+  function changeSheet(c, rec, org) {
+    const e = s => String(s ?? '').replace(/[&<>"']/g, ch => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[ch])).replace(/\n/g, '<br>');
+    return `<!doctype html><html lang="ko"><head><meta charset="utf-8"><title>급여 변경 사유서</title><style>body{font-family:'Malgun Gothic',sans-serif;margin:28px;font-size:13px}h2{text-align:center;letter-spacing:4px}table{width:100%;border-collapse:collapse}th,td{border:1px solid #333;padding:8px;vertical-align:top}th{background:#f2f2f2;width:130px}.sig{margin-top:30px;text-align:right;line-height:2.2}@media print{button{display:none}}</style></head><body><button onclick="print()">인쇄</button><h2>급여 변경 사유서</h2>
+<table><tr><th>기관명</th><td>${e(org)}</td><th>작성일</th><td>${e(c.date)}</td></tr><tr><th>수급자</th><td>${e(rec?.name)}</td><th>인정번호·등급</th><td>${e(rec?.recognition_no || '')} ${e(rec?.care_grade || '')}</td></tr><tr><th>적용 시작일</th><td colspan="3">${e(c.apply_on || '')}</td></tr><tr><th>변경 전</th><td colspan="3" style="height:70px">${e(c.before)}</td></tr><tr><th>변경 후</th><td colspan="3" style="height:70px">${e(c.after)}</td></tr><tr><th>변경 사유</th><td colspan="3" style="height:90px">${e(c.reason)}</td></tr><tr><th>수급자·보호자 의견</th><td colspan="3" style="height:50px">${e(c.opinion || '')}</td></tr></table>
+<div class="sig">위와 같이 급여 내용 변경에 대해 설명을 듣고 동의합니다.<br>수급자(보호자): ${e(c.consent_name || '')} (서명) ________________<br>작성자: ${e(c.writer || '')} (서명) ________________</div></body></html>`;
+  }
+  root.DHRecipientDetail = { DOCS, DOC_METHODS, docStatus, assessGrid, validateChange, changeSheet, lastHalves, BILL, DISCHARGE_REASONS, HOLD_REASONS, PROFILE_KEYS, NEXT_STATUS, copayLabel, expiry, age, history, validateAction, dischargeTodo, buildCsv, cleanProfile, hasRrn };
 })(globalThis);
