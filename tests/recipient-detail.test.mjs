@@ -51,3 +51,12 @@ console.log('same-day order ok');
   assert.equal(sm.rows[0].month, '2026-11'); assert.equal(sm.unpaid, 200); assert.equal(sm.total, 300);
   console.log('cert/copay ok');
 }
+{
+  const ss = J(D.submitStatus({ ltc_cert: { date: '2024-04-20' }, use_plan: { date: '2026-08-01' }, health_cert: { na: true } }, { recognition_start: '2026-06-01' }));
+  assert.match(ss.find(d => d.key === 'ltc_cert').text, /새 서류/); assert.equal(ss.find(d => d.key === 'use_plan').level, '');
+  assert.equal(ss.find(d => d.key === 'health_cert').text, '해당 없음'); assert.equal(ss.find(d => d.key === 'resident_reg').level, 'amber'); assert.equal(ss.find(d => d.key === 'vaccine').text, '해당 시');
+  assert.equal(J(D.submitStatus({}, {})).find(d => d.key === 'ltc_cert').level, 'red');
+  const is = D.infoSheet({ name: '<강>', copay_rate: 6 }, { care_group: 'A' }, { org: 'O', planRows: [{ days: ['월'], start: '08:00', start_vehicle: '1호', pickup: 'p', end: '18:00', end_vehicle: '1호', dropoff: 'd' }] });
+  assert.ok(is.includes('&lt;강&gt;') && is.includes('감경 60%') && is.includes('서비스 이용 계획'));
+  console.log('submit/info ok');
+}
