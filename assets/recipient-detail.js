@@ -134,5 +134,38 @@
     const rows = (bills || []).map(b => { const s = state(b, today); return { month: String(b.record_date || '').slice(0, 7), total: s.total, paid: s.paid, unpaid: s.unpaid, status: s.status }; }).sort((a, b) => b.month.localeCompare(a.month));
     return { rows, total: rows.reduce((t, r) => t + r.total, 0), paid: rows.reduce((t, r) => t + r.paid, 0), unpaid: rows.reduce((t, r) => t + r.unpaid, 0) };
   }
-  root.DHRecipientDetail = { certKind, certPeriod, nextCertNo, validateCert, certSheet, copaySummary, DOCS, DOC_METHODS, docStatus, assessGrid, validateChange, changeSheet, lastHalves, BILL, DISCHARGE_REASONS, HOLD_REASONS, PROFILE_KEYS, NEXT_STATUS, copayLabel, expiry, age, history, validateAction, dischargeTodo, buildCsv, cleanProfile, hasRrn };
+
+  // 제출 서류(종이 원본은 기관 서류철에 보관 — 사이트에는 받은 날·보관 위치만 기록, 파일은 올리지 않음)
+  const SUBMIT_DOCS = [
+    { key: 'ltc_cert', name: '장기요양인정서', must: true, renew: true },
+    { key: 'use_plan', name: '개인별장기요양이용계획서', must: true, renew: true },
+    { key: 'resident_reg', name: '주민등록등본·초본', note: '뒷자리는 가려서 보관 권장' },
+    { key: 'health_cert', name: '건강진단서' },
+    { key: 'welfare_tool', name: '복지용구 급여확인서', optional: true },
+    { key: 'doctor_consent', name: '계약의사 진료 동의서', optional: true },
+    { key: 'id_copy', name: '신분증 사본', optional: true },
+    { key: 'prescription', name: '주요 질환 처방전', optional: true },
+    { key: 'vaccine', name: '예방접종(독감 등) 증명서', optional: true },
+    { key: 'record_consent', name: '진료기록 열람 동의서', optional: true },
+    { key: 'medicaid', name: '의료급여 수급자 증명서', optional: true }];
+  const KEEP = ['개인 서류철(종이)', '기관 PC 보관', '공단 시스템 확인', '미보관'];
+  function submitStatus(items, rec) {
+    return SUBMIT_DOCS.map(d => {
+      const x = items?.[d.key] || {}; let level = '', text = '';
+      if (x.na) text = '해당 없음';
+      else if (!x.date) { if (d.must) { level = 'red'; text = '받아야 함'; } else if (!d.optional) { level = 'amber'; text = '받기 권장'; } else text = '해당 시'; }
+      else if (d.renew && rec?.recognition_start && x.date < rec.recognition_start) { level = 'amber'; text = `인정기간이 바뀜(${rec.recognition_start}) · 새 서류 받기`; }
+      return { ...d, date: x.date || '', keep: x.keep || '', memo: x.memo || '', na: !!x.na, level, text };
+    });
+  }
+  function infoSheet(rec, p, extra) {
+    const e = s => String(s ?? '').replace(/[&<>"']/g, ch => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[ch]));
+    const row = (a, b, c, d2) => `<tr><th>${a}</th><td>${b || ''}</td><th>${c}</th><td>${d2 || ''}</td></tr>`;
+    return `<!doctype html><html lang="ko"><head><meta charset="utf-8"><title>수급자 정보 ${e(rec?.name)}</title><style>body{font-family:'Malgun Gothic',sans-serif;margin:24px;font-size:13px}h2{text-align:center}h3{font-size:14px;margin:16px 0 6px}table{width:100%;border-collapse:collapse}th,td{border:1px solid #333;padding:6px}th{background:#f2f2f2;width:16%}@media print{button{display:none}}</style></head><body><button onclick="print()">인쇄</button><h2>수급자 정보</h2><div style="text-align:right">${e(extra?.org || '')} · 출력일 ${e(extra?.today || '')}</div>
+<h3>기본 정보</h3><table>${row('성명', e(rec?.name) + (rec?.gender ? ` (${e(rec.gender)})` : ''), '생년월일', e(rec?.birth_date) + (p?.actual_birth_date ? `<br>실제 ${e(p.actual_birth_date)}(${p.actual_birth_lunar ? '음' : '양'})` : ''))}${row('인정번호', e(rec?.recognition_no), '등급·인정기간', `${e(rec?.care_grade)} ${e(rec?.recognition_start || '')}~${e(rec?.recognition_end || '')}`)}${row('본인부담률', e(copayLabel(rec?.copay_rate)), '이용 서비스', e(rec?.primary_service))}${row('연락처', e(rec?.phone), '급여개시일', e(p?.service_start_date || rec?.contract_start))}${row('주소', e(rec?.address), '상태', e(rec?.status))}${row('케어그룹', e(p?.care_group), '담당', e(extra?.caregiver))}</table>
+<h3>보호자</h3><table>${row('주보호자', `${e(rec?.guardian_name)} ${rec?.guardian_relation ? '(' + e(rec.guardian_relation) + ')' : ''}`, '휴대폰', e(rec?.guardian_phone))}${row('이메일·전화', [p?.guardian_email, p?.guardian_tel].filter(Boolean).map(e).join(' · '), '청구서 수신', e(p?.bill_receive))}${row('보호자2', `${e(p?.guardian2_name)} ${p?.guardian2_relation ? '(' + e(p.guardian2_relation) + ')' : ''}`, '휴대폰', e(p?.guardian2_phone))}</table>
+${extra?.planRows?.length ? `<h3>서비스 이용 계획</h3><table><tr><th>요일</th><th>시작·차량·탑승</th><th>종료·차량·하차</th></tr>${extra.planRows.map(x => `<tr><td>${e(x.days.join(','))}</td><td>${e(x.start)} ${e(x.start_vehicle)} ${e(x.pickup)}</td><td>${e(x.end)} ${e(x.end_vehicle)} ${e(x.dropoff)}</td></tr>`).join('')}</table>` : ''}
+<h3>비고</h3><table><tr><td style="height:60px">${e(rec?.note || '')}</td></tr></table><p style="font-size:11px;color:#555">주민등록번호·진단명은 기록하지 않습니다.</p></body></html>`;
+  }
+  root.DHRecipientDetail = { SUBMIT_DOCS, KEEP, submitStatus, infoSheet, certKind, certPeriod, nextCertNo, validateCert, certSheet, copaySummary, DOCS, DOC_METHODS, docStatus, assessGrid, validateChange, changeSheet, lastHalves, BILL, DISCHARGE_REASONS, HOLD_REASONS, PROFILE_KEYS, NEXT_STATUS, copayLabel, expiry, age, history, validateAction, dischargeTodo, buildCsv, cleanProfile, hasRrn };
 })(globalThis);
