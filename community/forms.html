@@ -1,0 +1,134 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="theme-color" content="#13233e">
+<title>서식자료실 | 복지커뮤니티 | 동행솔루션</title>
+<meta name="description" content="장기요양기관 운영 서식을 영역별로 모은 동행솔루션 복지커뮤니티 서식자료실입니다.">
+<link rel="canonical" href="https://donghangsolution.co.kr/community/forms">
+<link rel="stylesheet" href="/assets/site.css">
+<link rel="stylesheet" href="/assets/community.css">
+<script src="/assets/site.js" defer></script>
+<script src="/api/config.js" defer></script>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.116.0/dist/umd/supabase.min.js" defer></script>
+<script src="/assets/community.js" defer></script>
+<script src="/assets/forms-library.js" defer></script>
+<script src="/assets/community-forms.js" defer></script>
+</head>
+<body data-cm-page="forms">
+<a class="skip" href="#main">본문 바로가기</a>
+<div class="topline">
+<div class="wrap">복지 현장의 든든한 동행<span>
+<a href="tel:0426733338">042-673-3338</a>
+</span>
+</div>
+</div>
+<header>
+<div class="wrap header-inner">
+<a class="brand" href="/" aria-label="동행솔루션 홈">
+<img src="/assets/id-logo.jpg" alt="" width="64" height="56">
+<span class="brand-copy">동행솔루션<small>DONGHAENG SOLUTION</small>
+</span>
+</a>
+<button class="menu-toggle" aria-expanded="false" aria-controls="navigation" aria-label="메뉴 열기">☰</button>
+<nav id="navigation" aria-label="주 메뉴">
+<a href="/about">회사소개</a>
+<a href="/#services">서비스 소개</a>
+<a href="/community" aria-current="page">복지커뮤니티</a>
+<a href="/support">고객지원</a>
+<a href="/contact">상담문의</a>
+<span id="cmAuth"><a href="/app">로그인 <span aria-hidden="true">↗</span></a></span>
+<a class="button navy small" href="/app?view=tickets">업무요청</a>
+</nav>
+</div>
+</header>
+<main id="main">
+<section class="cm-hero">
+<div class="wrap">
+<div>
+<div class="breadcrumb"><a href="/">홈</a> / <a href="/community">복지커뮤니티</a> / 서식자료실</div>
+<span class="eyebrow">복지커뮤니티 서식자료실</span>
+<h1>장기요양기관 운영 서식, 영역별로 한곳에.</h1>
+<p>기관운영부터 급여제공까지 자주 쓰는 서식을 분류해 두었습니다. 목록은 누구나 볼 수 있고, 내려받기는 회원 기관만 할 수 있습니다.</p>
+</div>
+<div></div>
+</div>
+</section>
+<div class="wrap cm-layout">
+<section aria-labelledby="fmTitle" data-cm-root>
+<h2 id="fmTitle" class="cm-sr">서식 목록</h2>
+<div class="cm-toolbar">
+<div class="cm-tabs"><a class="cm-tab" href="/community">← 게시판</a><a class="cm-tab" aria-selected="true" href="/community/forms">📂 서식자료실</a></div>
+<form id="fmSearchForm" class="cm-search" role="search" onsubmit="return false">
+<label for="fmSearch" class="cm-sr">서식 검색</label>
+<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#627083" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="7"></circle><path d="m20 20-3.5-3.5"></path></svg>
+<input id="fmSearch" type="search" maxlength="50" placeholder="서식 이름·번호로 검색">
+</form>
+</div>
+<div id="fmNote" class="fm-note">불러오는 중입니다.</div>
+<div id="fmCats" class="fm-cats" role="tablist" aria-label="서식 분류"></div>
+<div id="fmList" aria-live="polite"></div>
+</section>
+<aside class="cm-side">
+<div class="cm-card cm-card-navy">
+<span class="eyebrow">MEMBERS ONLY</span>
+<h2>회원 기관은 바로 내려받을 수 있어요.</h2>
+<p>동행솔루션에 가입한 기관 담당자는 로그인 후 모든 서식을 내려받을 수 있습니다.</p>
+<a class="button small" style="background:#fff;color:#13233e" href="/signup">회원가입 신청</a>
+</div>
+<div class="cm-card cm-card-soft">
+<h2>이용 안내</h2>
+<ul>
+<li>2026년 장기요양기관 운영 관련 서식 모음을 바탕으로 정리했습니다.</li>
+<li>기관 사정에 맞게 고쳐 쓰시고, 최신 고시·지침을 함께 확인해 주세요.</li>
+<li>내려받은 서식을 다른 곳에 다시 올려 배포하지 말아 주세요.</li>
+</ul>
+</div>
+</aside>
+</div>
+</main>
+<footer>
+<div class="wrap footer-grid">
+<div>
+<a class="brand" href="/">
+<img src="/assets/id-logo.jpg" alt="" width="64" height="56">
+<span class="brand-copy">동행솔루션<small>DONGHAENG SOLUTION</small>
+</span>
+</a>
+<p>복지 현장에 필요한 전문성,<br>가장 가까운 곳에서 함께합니다.</p>
+</div>
+<div>
+<strong>CONTACT</strong>
+<p>
+<a href="tel:0426733338">042-673-3338</a>
+<br>
+<a href="mailto:donghangsol@naver.com">donghangsol@naver.com</a>
+<br>대전광역시 서구 월평로 27 201호<br>
+<a href="https://donghangsolution.co.kr">donghangsolution.co.kr</a>
+</p>
+</div>
+<div>
+<strong>QUICK LINKS</strong>
+<p>
+<a href="/about">회사소개</a>
+<br>
+<a href="/community">복지커뮤니티 게시판</a>
+<br>
+<a href="/support">고객지원</a>
+<br>
+<a href="/contact">상담신청</a>
+<br>
+<a href="/app">내 업무현황 · 로그인</a>
+<br>
+<a href="https://bokjiedu-web.vercel.app/?from=donghaeng" target="_blank" rel="noopener">연계기관 · 복지에듀 ↗</a>
+<br>
+<a href="/worklog" target="_blank" rel="noopener">연계기관 · 업무일지(복지사랑·요양사랑) ↗</a>
+</p>
+</div>
+</div>
+<div class="wrap copyright">© 2026 동행솔루션. All rights reserved.</div>
+</footer>
+<script src="/assets/worklog-sso.js" defer></script>
+</body>
+</html>
