@@ -32,10 +32,13 @@
   async function download(x, btn) {
     if (!x) return; btn.disabled = true; btn.textContent = '준비 중…';
     const { data: row } = await sb.from('platform_forms').select('file_path,file_name').eq('id', x.id).single();
-    const r = row ? await sb.storage.from('platform-forms').createSignedUrl(row.file_path, 300, { download: row.file_name }) : { error: true };
+    // 한글 파일 이름이 %EC… 처럼 깨지지 않도록 파일을 받아 이름을 직접 붙여 저장
+    const r = row ? await sb.storage.from('platform-forms').download(row.file_path) : { error: true };
     btn.disabled = false; btn.textContent = '내려받기';
-    if (r.error || !r.data?.signedUrl) return alert('파일을 받지 못했습니다. 로그인 상태를 확인하고 다시 시도해 주세요.');
-    const a = document.createElement('a'); a.href = r.data.signedUrl; a.rel = 'noopener'; document.body.appendChild(a); a.click(); a.remove();
+    if (r.error || !r.data) return alert('파일을 받지 못했습니다. 로그인 상태를 확인하고 다시 시도해 주세요.');
+    const url = URL.createObjectURL(r.data), a = document.createElement('a');
+    a.href = url; a.download = row.file_name || (x.title + '.pdf'); document.body.appendChild(a); a.click(); a.remove();
+    setTimeout(() => URL.revokeObjectURL(url), 5000);
     sb.rpc('platform_form_downloaded', { p_id: x.id }).then(() => {}, () => {});
   }
   window.renderFormsLibrary = () => { if (document.getElementById('forms')?.classList.contains('active')) load(false); };
