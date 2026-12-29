@@ -63,6 +63,7 @@ input.inline{padding:6px;border:1px solid var(--line);border-radius:6px}
     <button class="tab active" data-view="signups">가입 신청</button>
     <button class="tab" data-view="companies">전체 사업장</button>
     <button class="tab" data-view="notices">공지·팝업·자료실</button>
+    <button class="tab" data-view="forms">서식자료실</button>
   </div>
 
   <section id="view-signups">
@@ -127,11 +128,13 @@ input.inline{padding:6px;border:1px solid var(--line);border-radius:6px}
       <div class="tablewrap"><table class="table"><thead><tr><th>구분</th><th>제목</th><th>게시 기간</th><th>팝업·홈페이지</th><th>상태</th><th>관리</th></tr></thead><tbody id="ntBodyList"></tbody></table></div>
     </div>
   </section>
+  <section id="view-forms" hidden><div id="fmAdminRoot"></div></section>
 </div>
 
 <script src="/api/config.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.116.0/dist/umd/supabase.min.js"></script>
 <script src="/assets/notices.js"></script>
+<script src="/assets/forms-library.js"></script>
 <script>
 const cfg=window.__DONGHAENG_CONFIG__||{};if(!cfg.supabaseUrl||!cfg.supabaseAnonKey)throw new Error('Supabase 공개 설정이 없습니다. Vercel 환경변수를 확인하세요.');
 const sb=window.supabase.createClient(cfg.supabaseUrl,cfg.supabaseAnonKey,{auth:{persistSession:true,detectSessionInUrl:true,flowType:'implicit'}});
@@ -158,6 +161,8 @@ document.querySelectorAll('.tab').forEach(t=>t.onclick=()=>{
   $('#view-notices').hidden=view!=='notices';
   if(view==='companies')loadCompanies();
   if(view==='notices')loadAdminNotices();
+  $('#view-forms').hidden=view!=='forms';
+  if(view==='forms')window.loadAdminForms?.();
 });
 
 async function boot(){
@@ -292,5 +297,6 @@ ntResetForm();
 })();
 </script>
 <script src="/assets/notices-ui.js"></script>
+<script src="/assets/forms-admin-ui.js"></script>
 </body>
 </html>
