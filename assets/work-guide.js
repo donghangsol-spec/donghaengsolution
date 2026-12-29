@@ -3,7 +3,7 @@
   'use strict';
   const G = [
     { title: '매일·매주 하는 일', cards: [
-      { t: '급여제공기록·RFID 확인', d: '전날 태그 기록과 오늘 일정이 맞는지 확인하고, 빠진 기록은 요양보호사에게 알립니다.', v: 'recprovide', gong: true },
+      { t: '급여제공기록·RFID 확인', d: '공단 RFID 전송내역 엑셀을 올려 일정과 맞춰 보고, 빠진 태그는 요양보호사에게 알립니다.', v: 'rfidcheck', gong: true },
       { t: '수급자 일정 변경 반영', d: '일정이 바뀌면 일정관리에 고치고 공단 일정도 함께 바꿉니다.', v: 'schedule', gong: true },
       { t: '관리자 방문(라운딩)', d: '방문 일정을 잡고 다녀오면 업무수행일지를 씁니다.', v: 'hcvisits', gong: true },
       { t: '출퇴근부', d: '직원 출근·퇴근 시간을 기록하고 확인합니다.', v: 'attendance' },
