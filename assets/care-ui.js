@@ -55,6 +55,7 @@
   function render() { renderRecipients(); renderWorkers(); renderSchedule(); window.rcDetailRefresh?.(); }
   window.careRecipients = () => state.recipients; window.careReload = () => load(true); window.careRenderRecipients = () => renderRecipients(); window.careEmpName = empName;
   window.careCanEdit = () => canEditRecipient();
+  window.careSchedState = () => ({ selected: state.selected, ym: state.ym, recipient: selected(), schedules: state.selected ? mine() : [], canWrite: canWrite(), pending: state.pending.length });
 
   // ---------------- 수급자 ----------------
   $('#rcStatus').innerHTML = sel(K.RECIPIENT_STATUS, '', '전체 상태');
@@ -220,6 +221,7 @@
     $('#scSave').disabled = $('#scCancel').disabled = !state.pending.length;
     $('#scConfirm').hidden = !canWrite(); $('#scUnconfirm').hidden = !canReopen(); $('#scReset').hidden = !canWrite();
     renderCalendar(sched);
+    window.renderScheduleCost?.();
   }
 
   const whyText = (s, hits) => hits.map(h => h.kind === 'caregiver' ? `${empName(s.caregiver_id)}님이 같은 시간에 ${state.recipients.find(r => r.id === h.with.recipient_id)?.name || '다른 수급자'} 일정 있음` : '같은 수급자 시간 중복').join(', ');
@@ -234,7 +236,7 @@
         const s = x.s, label = `${K.shortTime(s.start_time)}~${K.shortTime(s.end_time)} ${esc(s.service_type)}<br>${esc(empName(s.caregiver_id) || '미지정')}${s.note ? ' · ' + esc(s.note) : ''}`;
         if (x.saved) {
           const del = s.status === '확정' ? (canDeleteRecipient() ? `<button title="삭제" onclick="event.stopPropagation();careDeleteSchedule('${s.id}')">×</button>` : '') : (canWrite() ? `<button title="삭제" onclick="event.stopPropagation();careDeleteSchedule('${s.id}')">×</button>` : '');
-          return `<div class="scEv${s.status === '확정' ? ' ok' : ''}${x.bad ? ' bad' : ''}" title="${s.status}${x.bad ? ' · ⚠ ' + whyText(s, x.why) : ''}">${del}${x.bad ? '⚠ ' : ''}${label}</div>`;
+          return `<div class="scEv${s.status === '확정' ? ' ok' : ''}${x.bad ? ' bad' : ''}" title="${s.status}${x.bad ? ' · ⚠ ' + whyText(s, x.why) : ''}">${del}${x.bad ? '⚠ ' : ''}${label}${window.scDayMark ? window.scDayMark(s) : ''}</div>`;
         }
         const why = x.why.map(h => h.kind === 'caregiver' ? `${esc(empName(s.caregiver_id))}님이 같은 시간에 ${esc(h.with.saved ? (state.recipients.find(r => r.id === h.with.recipient_id)?.name || '다른 수급자') : '이번 배정')} 일정이 있음` : '같은 수급자 시간 중복').join(', ');
         return `<div class="scEv new${x.bad ? ' bad' : ''}" title="${x.bad ? '⚠ ' + why : '저장 전'}"><button title="배정 빼기" onclick="event.stopPropagation();careUnpend(${x.i})">×</button>${x.bad ? '⚠ ' : ''}${label}</div>`;
