@@ -300,7 +300,7 @@
       tabs.replaceChildren(...items.map(([id, label]) => h('button', {
         type: 'button', role: 'tab', class: 'cm-tab', 'aria-selected': String(id === category), text: label,
         onclick: () => { category = id; page = 1; load(); },
-      })));
+      })), h('a', { class: 'cm-tab cm-tab-link', href: '/community/forms', text: '📂 서식자료실' }));
     }
 
     function filtered(q) {
