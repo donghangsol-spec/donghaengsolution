@@ -67,4 +67,5 @@
   q('tol').onchange = () => { if (st.tags.length) run(!st.saved); };
   window.renderRfidCheck = () => { if (document.getElementById('rfidcheck')?.classList.contains('active')) run(false); };
   document.querySelector('.nav[data-view="rfidcheck"]')?.addEventListener('click', () => run(false));
+  setTimeout(() => { if (document.getElementById('rfidcheck')?.classList.contains('active')) run(false); }, 1200);
 })();
