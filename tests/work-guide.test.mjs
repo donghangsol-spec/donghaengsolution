@@ -1,0 +1,10 @@
+import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+import { runInNewContext } from 'node:vm';
+const ctx = {};
+runInNewContext(readFileSync(new URL('../assets/work-guide.js', import.meta.url), 'utf8'), ctx);
+const html = readFileSync(new URL('../next.html', import.meta.url), 'utf8');
+const views = [...html.matchAll(/data-view="([a-z]+)"/g)].map(m => m[1]);
+assert.deepEqual(Array.from(ctx.DHWorkGuide.check(views)), [], '가이드 카드가 없는 화면을 가리킴');
+assert.equal(ctx.DHWorkGuide.GROUPS.length, 4);
+console.log('work-guide ok');
