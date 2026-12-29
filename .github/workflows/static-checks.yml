@@ -66,6 +66,7 @@ jobs:
       - run: node tests/today-brief.test.mjs
       - run: node tests/forms-library.test.mjs
       - run: node tests/work-guide.test.mjs
+      - run: node tests/rfid-check.test.mjs
       - run: node tests/edu-notify.test.mjs
       - run: node tests/password-rules.test.mjs
       - run: node tests/inline-syntax.test.mjs
