@@ -54,6 +54,8 @@
     render();
   }
   window.renderHomeVisits = () => load(st.company !== companyId);
+  // 라운딩 일정에서 [업무수행일지 작성]을 누르면 날짜·시간·직원을 채워 새 일지를 엽니다
+  window.hvOpenNew = (rid, pre) => { let n = 0; const go = () => { if (st.ready === true && st.recs.some(r => r.id === rid)) { if (pre?.date) { st.month = pre.date.slice(0, 7); const m = document.getElementById('hvMonth'); if (m) m.value = st.month; render(); } openForm(rid, null); const set = (id, v) => { const e = document.getElementById(id); if (e && v) e.value = v; }; set('hvDate', pre?.date); set('hvStart', pre?.start); set('hvEnd', pre?.end); set('hvStaff', pre?.staff_id); return; } if (++n < 40) setTimeout(go, 150); }; go(); };
 
   function render() {
     $('#hvMonth').value = st.month; $('#hvWarn').checked = st.onlyWarn;
