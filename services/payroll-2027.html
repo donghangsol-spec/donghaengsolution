@@ -1,0 +1,220 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>2027 첫 급여 점검기 | 동행솔루션</title>
+<meta name="claude:search" content="2027년 1월 첫 급여 전에 최저임금과 4대보험 공제액을 미리 계산해 보는 점검 도구입니다. 시급이나 월급을 넣으면 최저임금 충족 여부와 2026년 대비 근로자·사업주 보험료 차이가 바로 나옵니다. 파란 제목 띠와 새해까지 남은 시간, 비교 표, 요양기관에 바뀌는 제도 목록으로 구성된 급여 계산기 페이지입니다.">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@500;600;700&family=Noto+Sans+KR:wght@400;500;700&display=swap">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#ffffff,#0a0d18);--ink:light-dark(#0b0d14,#e8ebf5);--mute:light-dark(#4a5068,#9aa2bd);--line:light-dark(#d6dcef,#222a45);--zone:light-dark(#eef2ff,#121831);--blue:light-dark(#1240e0,#5b80ff);--strip:#1240e0;--good:light-dark(#0b7a3e,#5fd394);--bad:light-dark(#b42318,#ff8a80)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 "Noto Sans KR","Apple SD Gothic Neo","Malgun Gothic",sans-serif;overflow-x:clip}
+.w{max-width:1240px;margin:0 auto;padding-inline:max(16px,env(safe-area-inset-left,0px))}
+h1,h2,.num{font-family:"Space Grotesk","Noto Sans KR",sans-serif}
+.num{font-variant-numeric:tabular-nums}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+
+<style>
+.top{background:var(--strip);color:#fff;padding-block:22px 26px}
+.top .w{display:flex;flex-wrap:wrap;gap:12px 32px;align-items:end;justify-content:space-between}
+.top h1{margin:0;font-size:clamp(32px,5vw,48px);line-height:1.05;font-weight:700}
+.top p{margin:6px 0 0;opacity:.85;max-width:60ch}
+.cd{text-align:end}
+.home{display:inline-block;color:#fff;opacity:.85;font-size:14px;margin-bottom:8px;text-decoration:none}.home:hover{opacity:1;text-decoration:underline}
+.cd b{display:block;font-family:"Space Grotesk",sans-serif;font-size:clamp(30px,4.6vw,46px);line-height:1;font-weight:600;font-variant-numeric:tabular-nums}
+.cd span{font-size:14px;opacity:.85}
+</style>
+<header class="top"><div class="w">
+  <div><a class="home" href="/">← 동행솔루션</a><h1>2027 첫 급여 점검기</h1><p>1월 1일부터 최저임금과 4대보험 요율이 바뀝니다. 우리 기관 급여를 넣고 1월 급여가 어떻게 달라지는지 미리 확인하세요.</p></div>
+  <div class="cd"><span id="cdLabel">2027년 1월 1일까지</span><b id="cd">--:--:--</b></div>
+</div></header>
+
+<style>
+main{padding-block:26px 40px}
+.grid{display:grid;grid-template-columns:minmax(0,5fr) minmax(0,7fr);gap:22px;align-items:start}
+@media(max-width:880px){.grid{grid-template-columns:minmax(0,1fr)}}
+.panel{border:1px solid var(--line);padding:18px}
+.panel h2{margin:0 0 4px;font-size:20px;line-height:1.2}
+.lede{margin:0 0 14px;color:var(--mute);font-size:14px}
+.f{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
+label{display:grid;gap:5px;font-size:14px;font-weight:500}
+input[type=number]{font:inherit;font-size:16px;font-variant-numeric:tabular-nums;padding:10px 12px;min-height:44px;border:1px solid var(--line);background:var(--bg);color:var(--ink);width:100%}
+input:focus-visible,button:focus-visible{outline:2px solid var(--blue);outline-offset:2px}
+.seg{display:flex;border:1px solid var(--line);margin-bottom:14px}
+.seg button{flex:1;min-height:44px;font:inherit;font-size:15px;border:0;background:transparent;color:var(--ink);cursor:pointer}
+.seg button[aria-pressed=true]{background:var(--blue);color:#fff;font-weight:700}
+.note{font-size:13px;color:var(--mute);margin:10px 0 0}
+.verdict{margin-top:16px;background:var(--zone);padding:16px}
+.verdict .big{font-size:clamp(28px,4vw,38px);font-weight:700;line-height:1.1}
+.ok{color:var(--good)}.no{color:var(--bad)}
+.verdict p{margin:6px 0 0;font-size:15px}
+.chk{display:flex;gap:10px;align-items:center;min-height:44px;font-size:14px;font-weight:400}
+.chk input{width:20px;height:20px;accent-color:var(--blue)}
+</style>
+<main class="w">
+<div class="grid">
+  <section class="panel" aria-labelledby="h-min">
+    <h2 id="h-min">최저임금 점검</h2>
+    <p class="lede">2027년 시급 10,700원, 월 환산 2,236,300원(209시간)</p>
+    <div class="seg" role="group" aria-label="임금 형태">
+      <button type="button" id="mHour" aria-pressed="true">시급제</button>
+      <button type="button" id="mMonth" aria-pressed="false">월급제</button>
+    </div>
+    <div class="f">
+      <label id="lWage">현재 시급(원)<input type="number" id="wage" inputmode="numeric" value="10320" min="0" step="10"></label>
+      <label>주 소정근로시간<input type="number" id="hours" inputmode="decimal" value="40" min="0" max="52" step="0.5"></label>
+    </div>
+    <p class="note">예시 값이 들어 있어요. 우리 기관 금액으로 바꿔 보세요. 월급제는 최저임금에 들어가는 임금(기본급, 매월 주는 고정수당·식대)만 넣으세요.</p>
+    <div class="verdict" aria-live="polite">
+      <div class="big num" id="vBig"></div>
+      <p id="vText"></p>
+    </div>
+  </section>
+
+  <section class="panel" aria-labelledby="h-ins">
+    <h2 id="h-ins">1월 급여 4대보험 공제 비교</h2>
+    <p class="lede">같은 월 보수로 2026년 12월분과 2027년 1월분을 비교한 예상액입니다.</p>
+    <div class="f">
+      <label>월 보수(세전, 비과세 제외)<input type="number" id="pay" inputmode="numeric" value="2236300" min="0" step="1000"></label>
+      <label class="chk" style="align-self:end"><input type="checkbox" id="eiUp"> 고용보험 인상안(1.8%→2.0%) 반영</label>
+    </div>
+    <div class="scroll" style="margin-top:14px"><table id="tbl"></table></div>
+    <p class="note">산재보험은 업종별 요율이라 빠져 있어요. 고용보험 사업주 몫에는 150인 미만 기업의 고용안정·직업능력개발 0.25%를 넣었어요. 국민연금 기준소득월액 범위 41만~659만 원을 적용했습니다.</p>
+  </section>
+</div>
+</main>
+
+<style>
+table{width:100%;border-collapse:collapse;font-size:15px}
+th,td{padding:9px 10px;border-bottom:1px solid var(--line);text-align:right;white-space:nowrap}
+th:first-child,td:first-child{text-align:left}
+thead th{font-size:13px;color:var(--mute);font-weight:500;border-bottom:2px solid var(--ink)}
+tbody tr.tot td{font-weight:700;border-top:2px solid var(--ink);border-bottom:0}
+.up{color:var(--bad)}.zero{color:var(--mute)}
+.pend{font-size:12px;color:var(--mute);font-weight:400}
+.scroll{overflow-x:auto}
+@media(max-width:600px){table{font-size:13px}th,td{padding:8px 6px}}
+.chg{background:var(--zone);padding-block:30px 36px}
+.chg h2{margin:0 0 4px;font-size:clamp(24px,3.4vw,32px);line-height:1.1}
+.chg .lede{color:var(--mute);margin:0 0 18px}
+.list{display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:1px;background:var(--line);border:1px solid var(--line)}
+.item{background:var(--bg);padding:16px}
+.item b{display:block;font-size:clamp(22px,3vw,28px);line-height:1.1;font-family:"Space Grotesk","Noto Sans KR",sans-serif;color:var(--blue)}
+.item h3{margin:6px 0 4px;font-size:16px}
+.item p{margin:0;font-size:14px;color:var(--mute)}
+footer{padding-block:20px 34px;font-size:13px;color:var(--mute)}
+footer a{color:var(--blue)}
+footer ul{margin:6px 0 0;padding-left:18px}
+</style>
+<section class="chg" aria-labelledby="h-chg"><div class="w">
+  <h2 id="h-chg">1월 1일부터 우리 기관에 달라지는 것</h2>
+  <p class="lede">재가 장기요양기관이 첫 급여와 일정 전에 챙길 변화입니다.</p>
+  <div class="list" id="list"></div>
+</div></section>
+
+<footer class="w">
+  <p>계산은 예상치이며 실제 보험료는 각 공단 고지액을 따릅니다. 고용보험 인상안은 2026년 12월 24일 기준으로 아직 공포 전이라 기본값에서 빠져 있어요.</p>
+  <ul>
+    <li><a href="https://moel.go.kr/news/enews/report/enewsView.do?news_seq=19744">고용노동부, 2027년도 적용 최저임금 시간급 10,700원</a></li>
+    <li><a href="https://www.korea.kr/news/policyNewsView.do?newsId=148974757">정책브리핑, 2027년 장기요양 제도개선·수가·보험료율 의결</a></li>
+    <li><a href="https://tilnote.io/pages/6b2c45f07f628ca6a130591e">2027 4대보험 요율 정리(2026.12.24 기준)</a></li>
+  </ul>
+</footer>
+
+<script>
+{
+const $=i=>document.getElementById(i);
+const won=n=>Math.round(n).toLocaleString('ko-KR');
+const f10=x=>Math.floor(x/10)*10;
+const MIN=10700, MIN_OLD=10320;
+let mode='hour';
+
+const CHANGES=[
+ ['10,700원','최저임금 시급','올해보다 380원(3.7%) 올라요. 주 40시간이면 월 2,236,300원이 최저선입니다.'],
+ ['10%','국민연금 보험료율','9.5%에서 10%로 올라 근로자·사업주가 각각 5%를 냅니다.'],
+ ['7.19%','건강보험료율 동결','건강보험료는 그대로지만 함께 걷는 장기요양보험료가 올라요.'],
+ ['13.90%','장기요양보험료율(건보료 대비)','소득 대비 0.9448%에서 0.9994%로, 세대당 월평균 약 1,100원 늘어요.'],
+ ['60%','유급휴일 방문요양 가산','유급휴일에 방문요양·종일방문요양을 제공할 때 가산율이 60%로 높아져요.'],
+ ['48회·45회','3시간 방문요양 월 최대 횟수','1·2등급 재가급여 한도가 올라 1등급 44→48회, 2등급 40→45회까지 이용할 수 있어요.'],
+ ['30%','원거리 교통비용 인상','2014년 이후 묶여 있던 원거리 교통비용이 전 구간 30% 올라요.']
+];
+$('list').innerHTML=CHANGES.map(([b,h,p])=>`<div class="item"><b>${b}</b><h3>${h}</h3><p>${p}</p></div>`).join('');
+
+// 월 소정근로시간(주휴 포함): 주 15시간 이상이면 주휴 = 주시간/5(최대 8)
+function monthHours(w){const hol=w>=15?Math.min(8,w/5):0;return (w+hol)*365/7/12}
+
+function minCheck(){
+  const v=+$('wage').value||0, w=+$('hours').value||0;
+  let hourly;
+  if(mode==='hour'){hourly=v}else{const mh=monthHours(w);hourly=mh?v/mh:0}
+  const big=$('vBig'), t=$('vText');
+  if(!v||!w){big.textContent='';t.textContent='금액과 근로시간을 넣어 주세요.';return}
+  const mh=monthHours(w), need=MIN*mh;
+  if(hourly>=MIN){
+    big.className='big num ok';big.textContent='통과';
+    t.textContent=(mode==='hour'?'시급 ':'환산 시급 ')+won(hourly)+'원으로 2027년 최저임금 이상이에요.'+(mode==='month'?' 월 최저선은 '+won(need)+'원(월 '+mh.toFixed(1)+'시간)입니다.':'');
+  }else{
+    const gapH=MIN-hourly;
+    big.className='big num no';big.textContent=(mode==='hour'?'시급 +':'월 +')+won(mode==='hour'?gapH:need-v)+'원';
+    t.textContent='1월부터 최저임금에 못 미쳐요. '+(mode==='hour'?'시급을 10,700원 이상으로':'월급을 '+won(Math.ceil(need/10)*10)+'원 이상으로')+' 올려야 합니다. (월 '+mh.toFixed(1)+'시간 기준'+(mode==='hour'?', 월 차액 약 '+won(gapH*mh)+'원':'')+')';
+  }
+}
+
+const NP={2026:.095,2027:.10}, HI=.0719, LTC={2026:.9448/7.19,2027:.9994/7.19};
+function prem(pay,y,eiUp){
+  const base=Math.min(6590000,Math.max(410000,Math.floor(pay/1000)*1000));
+  const np=f10(base*NP[y]/2);
+  const hiT=f10(pay*HI), hi=f10(hiT/2);
+  const ltT=f10(hiT*LTC[y]), lt=f10(ltT/2);
+  const eiR=(y===2027&&eiUp)?.01:.009;
+  const ei=f10(pay*eiR), eiE=f10(pay*eiR)+f10(pay*.0025);
+  return {np:[np,np],hi:[hi,hiT-hi],lt:[lt,ltT-lt],ei:[ei,eiE]};
+}
+function insTable(){
+  const pay=+$('pay').value||0, up=$('eiUp').checked;
+  const a=prem(pay,2026,up), b=prem(pay,2027,up);
+  const rows=[['국민연금','np'],['건강보험','hi'],['장기요양','lt'],['고용보험','ei']];
+  const d=x=>x>0?`<span class="up">+${won(x)}</span>`:x<0?`−${won(-x)}`:'<span class="zero">0</span>';
+  let sw=[0,0,0],se=[0,0,0];
+  const body=rows.map(([n,k])=>{
+    const w0=a[k][0],w1=b[k][0],e0=a[k][1],e1=b[k][1];
+    sw[0]+=w0;sw[1]+=w1;se[0]+=e0;se[1]+=e1;
+    const tag=k==='ei'&&!up?' <span class="pend">인상안 미반영</span>':'';
+    return `<tr><td>${n}${tag}</td><td class="num">${won(w0)}</td><td class="num">${won(w1)}</td><td class="num">${d(w1-w0)}</td><td class="num">${won(e1)}</td><td class="num">${d(e1-e0)}</td></tr>`}).join('');
+  $('tbl').innerHTML=`<thead><tr><th>보험</th><th>근로자 26.12</th><th>근로자 27.1</th><th>차이</th><th>사업주 27.1</th><th>차이</th></tr></thead><tbody>${body}<tr class="tot"><td>합계</td><td class="num">${won(sw[0])}</td><td class="num">${won(sw[1])}</td><td class="num">${d(sw[1]-sw[0])}</td><td class="num">${won(se[1])}</td><td class="num">${d(se[1]-se[0])}</td></tr></tbody>`;
+}
+
+function setMode(m){
+  mode=m;$('mHour').setAttribute('aria-pressed',m==='hour');$('mMonth').setAttribute('aria-pressed',m==='month');
+  $('lWage').firstChild.textContent=m==='hour'?'현재 시급(원)':'현재 월급(원)';
+  const w=$('wage');
+  if(m==='hour'&&+w.value>100000)w.value=MIN_OLD;
+  if(m==='month'&&+w.value<100000)w.value=Math.round(MIN_OLD*monthHours(+$('hours').value||40)/10)*10;
+  w.step=m==='hour'?10:1000;minCheck();
+}
+$('mHour').onclick=()=>setMode('hour');$('mMonth').onclick=()=>setMode('month');
+['wage','hours'].forEach(i=>$(i).addEventListener('input',minCheck));
+['pay','eiUp'].forEach(i=>$(i).addEventListener('input',insTable));
+$('eiUp').addEventListener('change',insTable);
+
+// 한국 시간 2027-01-01 00:00까지
+const target=Date.UTC(2026,11,31,15,0,0);
+const pad=n=>String(n).padStart(2,'0');
+function tick(){
+  let s=Math.floor((target-Date.now())/1000);
+  if(s<=0){$('cdLabel').textContent='새해 복 많이 받으세요';$('cd').textContent='2027';return}
+  const h=Math.floor(s/3600);s%=3600;
+  $('cd').textContent=(h>=24?Math.floor(h/24)+'일 '+pad(h%24):pad(h))+':'+pad(Math.floor(s/60))+':'+pad(s%60);
+}
+tick();setInterval(tick,1000);
+minCheck();insTable();
+}
+</script>
+<script type="module">const h=self.claude?.hot,$=i=>document.getElementById(i),v=e=>/checkbox|radio/.test(e.type)?e.checked:e.value,was={},t={},L=new Promise(r=>addEventListener('DOMContentLoaded',r)).then(()=>document.querySelectorAll('input,textarea,select').forEach(e=>{if(/^[cr]|-o/.test(e.type)||!/[^a-z](file|select-m.*|pass(wd|words?|code|phrase|port)?|pwd|[a-z]*(secret|token)|(api|private)[\W_]*keys?|cc(n.*)?|(credit|debit)?card(n.*)?|cv[vc]|security[\W_]*(code|num.*)|ssn|iban|pin(code)?|t?otp|(account|routing)[\W_]*n(um(ber)?|o)|one-time)[^a-z]/i.test(['',e.type,e.id,e.name,e.autocomplete,e.ariaLabel,e.placeholder,e.labels?.[0]?.textContent,''].join().replace(/[A-Z]+/g,c=>' '+c)))was[e.id]=v(e)}));let n=0;for(const x of['keydown','pointerdown'])addEventListener(x,e=>e.isTrusted&&(n=0),true);addEventListener('input',e=>{t[e.target.id]=1;h?.snapshot(()=>({_:Object.keys(t).filter(i=>i in was&&$(i)).map(i=>[i,was[i],v($(i))]),n:n+1}))},true);h?.ready(async d=>{await L;if((n=d.n|0)<9)d._?.forEach(([i,a,b])=>{const e=$(i),c=e&&v(e);if(e&&was[i]===a&&c!==b)if(b===!!b)e.click();else if(e.value=b,e.value!==b)e.value=c;else for(const x of['input','change'])e.dispatchEvent(new Event(x,{bubbles:true}))})})</script>
+</body>
+</html>
